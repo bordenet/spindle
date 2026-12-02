@@ -30,14 +30,14 @@ Cursor, and Grok Build (Amp later), look for tasks that did not succeed on
 the first try, and propose reviewable diffs to memories, rules, and skills.
 A person accepts or rejects those proposals. Nothing is written in place.
 
-The idea follows Lamis Mukta, "Learning While You Sleep: Beyond Memory to
-Dreaming", AI Native DevCon London 2026
-(<https://x.com/AmitSha77280075/status/2127273922739773636>). An agent that
-only writes memory inside a session cannot see patterns across sessions, so
-a separate offline pass has to review transcripts and propose changes. As
-Mukta put it: "when you get frustrated that your agent keeps making the same
-mistake over sessions, it just doesn't understand how frustrating that is,
-because it has a new context window in each of those."
+The idea follows Lamis Mukta (Anthropic), "Learning While You Sleep: Beyond
+Memory to Dreaming", AI Native DevCon London 2026
+(<https://www.youtube.com/watch?v=tTcxVv8HHNw>). An agent that only writes
+memory inside a session cannot see patterns across sessions, so a separate
+offline pass has to review transcripts and propose changes. As Mukta put it:
+"when you get frustrated that your agent keeps making the same mistake over
+sessions, it just doesn't understand how frustrating that is, because it has
+a new context window in each of those."
 
 ### One-shot rate
 
