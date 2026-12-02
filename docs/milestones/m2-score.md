@@ -1,7 +1,7 @@
 # M2: Score
 
 **Correlation:** `spindle-m2-score`
-**Status:** in review (`cursor/m2-score-3e8b`)
+**Status:** done (merged `#10`, QA PASS; CoS merged scrubbed `docs/cos`)
 **Depends on:** M1 merged on `main` (`38f9010` or later)
 
 ## Goal
