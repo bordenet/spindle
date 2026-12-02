@@ -36,8 +36,8 @@ score. The on-disk index is a directory of `.bin` and `.gob` files
 (`~/.cache/deja/index.db/`), not a documented SQLite schema. `deja show` on a
 Codex rollout that contained both `event_msg`/`user_message` and
 `response_item` messages returned the assistant line and the tool output and
-not the human text. Those human turns are the signal spindle scores. The
-subagent edge did come through (`spawned from codex-synth-1`).
+not the human text. Those human turns are the signal spindle will score.
+The subagent edge did come through (`spawned from codex-synth-1`).
 
 **cass as the index (custom MIT).** Release binary v0.11.0 (sha256
 `d7b3804847c0b39dd3831e82e4a40d85549147147196810805638f211c5c9812` of
