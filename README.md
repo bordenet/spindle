@@ -152,6 +152,7 @@ shipped.
 | `docs/agents/` | Session, memory, and skill paths per agent |
 | `docs/signals.md` | How frustration evidence is allowed to be counted |
 | `docs/milestones/` | M1 through M3 acceptance packets |
+| `docs/cos/` | Embedded Chief-of-Staff kit (from [chief-of-staff](https://github.com/bordenet/chief-of-staff)) |
 | `docs/m0-status.md` | Early milestone checklist |
 
 ## Development
