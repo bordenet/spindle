@@ -1,4 +1,4 @@
-"""Offline ingest → score → propose pipeline (report not included in M4)."""
+"""Offline ingest → score → propose → report pipeline."""
 
 from spindle.run.run import run_pipeline
 

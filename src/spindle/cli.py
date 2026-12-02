@@ -10,6 +10,7 @@ from spindle import __version__
 from spindle.doctor import render as render_doctor
 from spindle.ingest import run_ingest
 from spindle.propose.run import run_propose
+from spindle.report.run import run_report
 from spindle.run.run import run_pipeline
 from spindle.score.run import run_score
 
@@ -56,9 +57,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     score.set_defaults(handler=_score)
 
-    report = sub.add_parser("report", help=f"Write a report ({_NOT_IMPLEMENTED})")
+    report = sub.add_parser("report", help="Write a summary report under ~/.spindle/reports")
     report.add_argument("--format", choices=("md", "html"), default="md")
-    report.set_defaults(handler=_unimplemented)
+    report.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose .spindle database and proposals are summarized.",
+    )
+    report.set_defaults(handler=_report)
 
     propose = sub.add_parser(
         "propose", help="Write reviewable proposal artifacts under ~/.spindle/proposals"
@@ -100,7 +107,7 @@ def _parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser(
         "run",
-        help="Ingest, score, and propose for one home (report skipped in M4)",
+        help="Ingest, score, propose, and report for one home",
     )
     run.add_argument("--agent", action="append", default=[], choices=_AGENTS)
     run.add_argument("--since", default=None)
@@ -135,6 +142,11 @@ def _score(args: argparse.Namespace) -> int:
 def _propose(args: argparse.Namespace) -> int:
     home = args.home if args.home is not None else Path.home()
     return run_propose(home, min_evidence=args.min_evidence)
+
+
+def _report(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    return run_report(home, format=args.format)
 
 
 def _apply_dry_run(args: argparse.Namespace) -> int:

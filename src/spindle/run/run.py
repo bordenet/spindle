@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 from spindle.ingest import run_ingest
 from spindle.propose.run import run_propose
+from spindle.report.run import run_report
 from spindle.score.run import run_score
-
-_REPORT_SKIPPED = "spindle run: report is not part of this milestone (skipped; not implemented)"
 
 
 def run_pipeline(
@@ -32,5 +30,4 @@ def run_pipeline(
     if code != 0:
         return code
 
-    print(_REPORT_SKIPPED, file=sys.stderr)
-    return 0
+    return run_report(home, format="md")
