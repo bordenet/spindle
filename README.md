@@ -32,13 +32,13 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M3)
+## What works today (M4)
 
-M1 adds ingestion; M2 adds scoring; M3 adds proposals. You can install the CLI,
-run `spindle doctor`, `spindle ingest`, `spindle score`, and `spindle propose`
-against `~/.spindle/` (or `<home>/.spindle/` when you pass `--home`). Agent
-stores are read-only. Secrets are redacted before anything is written to the
-spindle database.
+M1 adds ingestion; M2 adds scoring; M3 adds proposals; M4 adds `spindle run`
+as the offline nightly entry point: ingest, then score, then propose for one
+`--home`. Agent stores are read-only. Secrets are redacted before anything is
+written to the spindle database. `report` is not part of M4; `run` prints a
+skip note and does not write a report file.
 
 Shipped:
 
@@ -51,6 +51,9 @@ Shipped:
 - `spindle propose`: reviewable `.md` and `.diff` artifacts under
   `<home>/.spindle/proposals/`, grouped by recurring `signal_kind`, citing
   `score_findings` (never writes agent memory or skill files)
+- `spindle run`: chains ingest, score, and propose with the same `--home`,
+  optional repeated `--agent`, optional `--since`, and `--min-evidence`
+  (default 2); stops on the first failing step; idempotent like the steps alone
 - SQLite schema: sessions, turns, and `score_findings`
 - Stdlib redaction before persist
 - Docs for agent store layouts, signal rules, and the ingestion ADR
@@ -60,8 +63,7 @@ Not built yet. These commands exit non-zero and print `not implemented yet`
 (except `apply`, which dry-run refuses to touch agent stores):
 
 - Task segmentation, attribution, clustering
-- Reports and one-shot measurement
-- `spindle run` (future nightly pipeline)
+- `spindle report`, `show`, and `measure` (reports and one-shot measurement)
 
 Next steps: segment tasks, render reports, and measure one-shot rate over time.
 
@@ -83,6 +85,8 @@ git clone https://github.com/bordenet/spindle.git
 cd spindle
 uv sync --group dev
 uv run spindle doctor
+uv run spindle run --home ~
+# or step by step:
 uv run spindle ingest
 uv run spindle score
 uv run spindle propose
@@ -112,9 +116,11 @@ stale files (idempotent). Nothing is applied into agent stores automatically.
 `spindle apply` is a dry-run placeholder only: it refuses to write into agent
 paths.
 
-`spindle run` is the command a nightly job would call later (ingest, score,
-propose, report). It is not implemented. No launchd plist is installed or
-shipped.
+`spindle run` is the nightly-shaped entry point: ingest, score, and propose for
+one `--home`. Optional `--agent` (repeatable), `--since`, and `--min-evidence`
+match ingest and propose. It stops and returns the first non-zero exit from
+those steps. A stderr note explains that `report` is skipped in M4. No report
+file is written. No launchd plist is installed or shipped.
 
 ## Privacy
 
@@ -146,12 +152,13 @@ shipped.
 | `src/spindle/score/` | Frustration signal detection and persist |
 | `src/spindle/propose/` | Proposal artifacts from score findings |
 | `src/spindle/redact/` | Redaction before persist |
+| `src/spindle/run/` | Ingest → score → propose orchestration |
 | `src/spindle/cli.py` | CLI entry points |
 | `docs/why-not-claude-md.md` | How spindle relates to `CLAUDE.md`, skills, and memories |
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |
 | `docs/agents/` | Session, memory, and skill paths per agent |
 | `docs/signals.md` | How frustration evidence is allowed to be counted |
-| `docs/milestones/` | M1 through M3 acceptance packets |
+| `docs/milestones/` | M1 through M4 acceptance packets |
 | `docs/cos/` | Embedded Chief-of-Staff kit (from [chief-of-staff](https://github.com/bordenet/chief-of-staff)) |
 | `docs/m0-status.md` | Early milestone checklist |
 

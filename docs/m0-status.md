@@ -1,6 +1,12 @@
 # Project status
 
-The repository is **public**. M0 through M3 are on `main`.
+The repository is **public**. M0 through M3 are on `main`. M4 (`spindle run`) is
+in flight on branch `cursor/m4-run-impl-3e8b` until QA PASS and merge.
+
+## M4 (run) — ready (implementing)
+
+- `spindle run --home` orchestrates ingest → score → propose; `report` skipped.
+- Acceptance packet: `docs/milestones/m4-run.md` (status updated by CoS after QA).
 
 ## M3 (propose) — done on `main`
 
@@ -9,7 +15,6 @@ The repository is **public**. M0 through M3 are on `main`.
 - Recurrence gate: `--min-evidence` defaults to 2 sessions.
 - Idempotent re-propose for unchanged findings.
 - `spindle apply` is dry-run only (refuses agent-store writes).
-- `spindle run` remains a stub (`not implemented yet`).
 
 ## M2 (score) — done on `main`
 

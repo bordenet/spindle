@@ -13,7 +13,7 @@ from synthetic_home import (
     materialize_codex,
 )
 
-_STUBS = ("report", "measure", "run", "show")
+_STUBS = ("report", "measure", "show")
 
 
 def test_schema_version_and_tables(tmp_path: Path) -> None:

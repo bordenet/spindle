@@ -6,7 +6,7 @@ import pytest
 
 from spindle.cli import main
 
-_STUBS = ("report", "measure", "run", "show")
+_STUBS = ("report", "measure", "show")
 
 
 def test_stub_commands_return_not_implemented(capsys: pytest.CaptureFixture[str]) -> None:
