@@ -1,6 +1,7 @@
 # Project status
 
-The repository is **public**. M0 through M5 are on `main`.
+The repository is **public**. M0 through M5 are on `main`. M6 (Amp legacy
+ingest) is in progress on branch `cursor/m6-amp-impl-3e8b`.
 
 ## M5 (report) — done on `main`
 
@@ -33,7 +34,7 @@ The repository is **public**. M0 through M5 are on `main`.
 ## M1 (ingest) — done on `main`
 
 - `spindle ingest` reads Claude Code, Codex, Grok Build, and Cursor CLI
-  agent-transcripts via native parsers; Amp reports a safe skip message.
+  agent-transcripts via native parsers (Amp added in M6).
 - SQLite at `<home>/.spindle/spindle.db` with `sessions` and `turns` (roles:
   human, tool, assistant).
 - Redaction before persist (stdlib regexes).
@@ -71,7 +72,7 @@ gitleaks over full history.
 
 - Task segmentation refinements, attribution, clustering polish, reports,
   measurement, launchd / `spindle run`.
-- Amp local thread parser (format not stabilized in docs).
+- Amp hosted-thread export path (M6 ships legacy local JSON only).
 - Cursor IDE `state.vscdb` composer bubbles (CLI transcripts ingest today).
 - No path in `docs/agents/` has been checked on the owner's Mac with live
   transcripts beyond `spindle doctor`.

@@ -89,11 +89,12 @@ def test_run_threads_min_evidence(tmp_path: Path) -> None:
     assert list(proposals_dir(tmp_path).glob("prop-*.md")) == []
 
 
-def test_run_amp_skip_does_not_fail_when_others_ingest(tmp_path: Path, capsys) -> None:
+def test_run_amp_and_codex_together(tmp_path: Path, capsys) -> None:
     materialize_all(tmp_path)
     assert main(["run", "--home", str(tmp_path), "--agent", "codex", "--agent", "amp"]) == 0
-    err = capsys.readouterr().err
-    assert "amp" in err
+    captured = capsys.readouterr()
+    assert "no parser" not in captured.err
+    assert "amp:" in captured.out
     assert report_path(tmp_path, format="md").is_file()
 
 

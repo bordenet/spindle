@@ -32,19 +32,22 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M5)
+## What works today (M6)
 
 M1 adds ingestion; M2 adds scoring; M3 adds proposals; M4 adds `spindle run`;
-M5 adds `spindle report` and wires report into `run`. The nightly entry point is
-ingest → score → propose → report for one `--home`. Agent stores are read-only.
-Secrets are redacted before anything is written to the spindle database.
+M5 adds `spindle report` and wires report into `run`. M6 adds a native parser
+for **legacy local Amp thread JSON** under `~/.local/share/amp/threads` (or
+`$XDG_DATA_HOME/amp/threads`). **Hosted ampcode.com threads are out of scope**
+(no network, no `amp threads export`). The nightly entry point is ingest →
+score → propose → report for one `--home`. Agent stores are read-only. Secrets
+are redacted before anything is written to the spindle database.
 
 Shipped:
 
 - Python package and `spindle` CLI
 - `spindle doctor`: read-only check that local agent store paths exist
-- `spindle ingest`: native parsers for Claude Code, Codex, Grok Build, and
-  Cursor CLI agent-transcripts; Amp is reported as not implemented yet
+- `spindle ingest`: native parsers for Claude Code, Codex, Grok Build, Cursor
+  CLI agent-transcripts, and legacy local Amp thread files (one JSON per thread)
 - `spindle score`: deterministic frustration-signal labels on ingested human
   and tool turns, stored in SQLite with stable ids (session + turn + class)
 - `spindle propose`: reviewable `.md` and `.diff` artifacts under
@@ -169,7 +172,7 @@ or shipped.
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |
 | `docs/agents/` | Session, memory, and skill paths per agent |
 | `docs/signals.md` | How frustration evidence is allowed to be counted |
-| `docs/milestones/` | M1 through M5 acceptance packets |
+| `docs/milestones/` | M1 through M6 acceptance packets |
 | `docs/cos/` | Embedded Chief-of-Staff kit (from [chief-of-staff](https://github.com/bordenet/chief-of-staff)) |
 | `docs/m0-status.md` | Early milestone checklist |
 
