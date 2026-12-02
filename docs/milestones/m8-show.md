@@ -1,7 +1,7 @@
 # M8: `spindle show`
 
 **Correlation:** `spindle-m8-show`
-**Status:** open
+**Status:** done (merged `#31`, QA PASS + Local Mac proof on `c31c665`)
 **Depends on:** M7 merged on `main`
 
 ## Goal
