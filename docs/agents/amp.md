@@ -1,6 +1,6 @@
 # Amp
 
-Stub. Amp is out of scope until M5. This note records where a reader would
+Stub. Amp is out of scope until **M6**. This note records where a reader would
 look, and what is not known.
 
 Not yet observed on the owner's machine.
@@ -33,7 +33,7 @@ Source: [Threads](https://ampcode.com/docs/threads).
   about disk.
 
 **Inferred.** A local-only spindle cannot see current Amp threads unless
-the user exports them. M5 has to decide between "read leftover local JSON"
+the user exports them. M6 has to decide between "read leftover local JSON"
 and "require an export". No choice is made in M0.
 
 ## Memory and skills
