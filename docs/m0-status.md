@@ -1,6 +1,13 @@
 # Project status
 
-The repository is **public**. M0 through M7 are on `main`.
+The repository is **public**. M0 through M7 are on `main`. M8 (`spindle show`)
+is open: `docs/milestones/m8-show.md`.
+
+## M8 (show) — open
+
+- Packet: `docs/milestones/m8-show.md` (`spindle-m8-show`).
+- Goal: print one `score_findings` row and cited turn context; read-only.
+- `measure` remains deferred.
 
 ## M7 (Cursor IDE vscdb) — done on `main`
 
