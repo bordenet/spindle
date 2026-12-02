@@ -1,7 +1,7 @@
 # M5: Report
 
 **Correlation:** `spindle-m5-report`
-**Status:** ready
+**Status:** done (merged `#22`, QA PASS on `471b9da`)
 **Depends on:** M4 merged on `main`
 
 ## Goal

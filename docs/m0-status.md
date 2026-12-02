@@ -1,19 +1,17 @@
 # Project status
 
-The repository is **public**. M0 through M4 are on `main`. M5 (report) is in
-flight on feature branches until QA PASS and merge.
+The repository is **public**. M0 through M5 are on `main`.
 
-## M5 (report) — in flight
+## M5 (report) — done on `main`
 
-- `spindle report --home` writes `<home>/.spindle/reports/spindle-summary.md`
-  (or `.html` with `--format html`).
-- `spindle run` chains report after propose; no skip note.
+- `spindle report --home` writes `.spindle/reports/spindle-summary.{md,html}`.
+- `spindle run` includes report after propose.
+- Merged `#22` after independent QA PASS on `471b9da`.
 - Acceptance packet: `docs/milestones/m5-report.md`.
 
 ## M4 (run) — done on `main`
 
-- `spindle run --home` orchestrated ingest → score → propose; `report` was
-  skipped with an explicit note (pre-M5 on `main`).
+- Introduced `spindle run --home` as ingest → score → propose (report added in M5).
 - Merged `#19` after independent QA PASS on `e57d5bd`.
 - Acceptance packet: `docs/milestones/m4-run.md`.
 
