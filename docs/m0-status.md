@@ -1,6 +1,14 @@
 # Project status
 
-The repository is **public**. M0 through M8 are on `main`.
+The repository is **public**. M0 through M8 are on `main`. M9 (`spindle measure`)
+is open: `docs/milestones/m9-measure.md`.
+
+## M9 (measure) — open
+
+- Packet: `docs/milestones/m9-measure.md` (`spindle-m9-measure`).
+- Goal: print one-shot rate from existing `corrective_turn` findings.
+  One task = one ingested session. Read-only.
+- Task segmentation, attribution, and clustering stay deferred.
 
 ## M8 (show) — done on `main`
 
