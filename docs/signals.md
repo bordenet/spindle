@@ -15,13 +15,21 @@ M2 work. This file only says which evidence is allowed to feed it.
 **Reported by owner, from his own sessions (not copied here).** The
 strongest frustration signal in that corpus was profanity in the human's
 own typed turns. Rank it in tiers, and let a burst inside 20 minutes add
-to the score:
+to the score. There is no global dictionary of swear words; the closest
+public severity ranking is Ofcom's UK broadcast research (Mild /
+Moderate / Strong for non-discriminatory language). Our weak / mid /
+hard labels follow that shape. We do not copy Ofcom's word lists into
+this tree.
 
-| tier | examples the owner gave | weight |
+| tier | Ofcom-shaped band | weight |
 | --- | --- | --- |
-| hard | strongest swear words (not spelled here) | 6 |
-| mid | mid-strength swear / anger shorthand (not spelled here) | 3 |
-| weak | mild annoyance words (not spelled here) | add-on only, not a hit by themselves |
+| hard | Strong (not spelled here) | 6 |
+| mid | Moderate / anger shorthand (not spelled here) | 3 |
+| weak | Mild annoyance (not spelled here) | add-on only, not a hit by themselves |
+
+Reference: Ofcom, *Public attitudes towards offensive language on TV and
+Radio: Quick Reference Guide* (2021),
+https://www.ofcom.org.uk/siteassets/resources/documents/research-and-data/tv-radio-and-on-demand-research/tv-research/offensive-language-quick-reference-guide.pdf
 
 Only the human's typed turns count as the human speaking. Hook output,
 system reminders, tool results, and assistant text are data about the
