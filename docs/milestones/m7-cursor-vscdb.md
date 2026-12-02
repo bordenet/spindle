@@ -1,7 +1,7 @@
 # M7: Cursor IDE `state.vscdb` ingest
 
 **Correlation:** `spindle-m7-cursor-vscdb`
-**Status:** open
+**Status:** done (merged `#28`, QA PASS + Local Mac proof on `4aa30f1`)
 **Depends on:** M6 merged on `main`
 
 ## Goal

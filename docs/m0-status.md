@@ -1,14 +1,15 @@
 # Project status
 
-The repository is **public**. M0 through M6 are on `main`. M7 (Cursor IDE
-`state.vscdb` ingest) is open: `docs/milestones/m7-cursor-vscdb.md`.
+The repository is **public**. M0 through M7 are on `main`.
 
-## M7 (Cursor IDE vscdb) — open
+## M7 (Cursor IDE vscdb) — done on `main`
 
-- Packet: `docs/milestones/m7-cursor-vscdb.md` (`spindle-m7-cursor-vscdb`).
-- Goal: ingest `composerData:` / `bubbleId:` rows from global `state.vscdb`
-  alongside existing CLI agent-transcript JSONL.
+- Native parser for global `state.vscdb` `composerData:` / `bubbleId:` rows,
+  alongside CLI agent-transcript JSONL.
+- Merged `#28` after independent QA PASS on `4aa30f1` and Local Mac proof
+  (21 IDE composer sessions from `state.vscdb`).
 - Hosted-only Cursor chats with no local DB rows stay out of scope.
+- Acceptance packet: `docs/milestones/m7-cursor-vscdb.md`.
 
 ## M6 (Amp legacy ingest) — done on `main`
 
@@ -87,10 +88,10 @@ gitleaks over full history.
 - Task segmentation refinements, attribution, clustering polish, reports,
   measurement, launchd / `spindle run`.
 - Amp hosted-thread export path (M6 ships legacy local JSON only).
-- Cursor IDE `state.vscdb` composer bubbles (M7 packet open; CLI transcripts
-  already ingest).
-- Owner Mac live proof: Claude Code + Codex ingest via `spindle run`; Cursor
-  IDE still awaiting M7.
+- Cursor IDE `state.vscdb` composer bubbles (M7 done on `main`; CLI transcripts
+  also ingest).
+- Owner Mac live proof: Claude Code, Codex, and Cursor IDE `state.vscdb` via
+  `spindle run` on M7 SHA `4aa30f1`.
 
 ## Public-readiness checklist
 
