@@ -52,12 +52,11 @@ and QA has a PASS table for that milestone's acceptance criteria.
 | M4 | `spindle run` orchestrates ingest → score → propose (report skipped) | **done** on `main` (`#19`) |
 | M5 | `spindle report` summarizes DB + proposals; `run` includes report | **done** on `main` (`#22`) |
 | M6 | Amp legacy local-thread ingest (hosted threads out of scope) | **done** on `main` (`#25`) |
-| M7 | Cursor IDE `state.vscdb` composer ingest (CLI transcripts already ship) | **open** — `docs/milestones/m7-cursor-vscdb.md` |
+| M7 | Cursor IDE `state.vscdb` composer ingest (CLI transcripts already ship) | **done** on `main` (`#28`) |
 
 Packet definitions live in `docs/milestones/`. Do not reopen sealed milestones
-without a fresh acceptance change. Active packet is M7. Later candidates
-include `show` or `measure`. README must stay honest to the highest merged
-milestone.
+without a fresh acceptance change. M7 closed; next candidates include `show`
+or `measure`. README must stay honest to the highest merged milestone.
 
 ### Spindle placement
 
