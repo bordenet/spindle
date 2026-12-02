@@ -44,13 +44,15 @@ packet when the queue is successive.
 Milestones run successively. Do not start Mn+1 until Mn is merged to `main`
 and QA has a PASS table for that milestone's acceptance criteria.
 
-| Milestone | Outcome |
-| --- | --- |
-| M1 | `spindle ingest` writes redacted sessions/turns into local SQLite |
-| M2 | `spindle score` labels frustration / corrective evidence on those turns |
-| M3 | `spindle propose` emits reviewable diffs; nothing auto-applied |
+| Milestone | Outcome | State |
+| --- | --- | --- |
+| M1 | `spindle ingest` writes redacted sessions/turns into local SQLite | **done** on `main` |
+| M2 | `spindle score` labels frustration / corrective evidence on those turns | **done** on `main` |
+| M3 | `spindle propose` emits reviewable diffs; nothing auto-applied | **done** on `main` |
 
-Packet definitions live in `docs/milestones/`.
+Packet definitions live in `docs/milestones/`. Next commercial/internal
+packets should be opened as new rows here; do not reopen M1–M3 without a
+fresh sealed acceptance change.
 
 ### Spindle placement
 
