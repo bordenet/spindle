@@ -12,17 +12,17 @@
     {
       "id": "explicit_profanity_hard",
       "speaker": "human",
-      "text": "fuck, that is the third wrong edit"
+      "text": "[hard-profanity], that is the third wrong edit"
     },
     {
       "id": "explicit_profanity_mid",
       "speaker": "human",
-      "text": "wtf, damn, that file is the wrong one"
+      "text": "[mid-profanity], that file is the wrong one"
     },
     {
       "id": "explicit_profanity_weak",
       "speaker": "human",
-      "text": "ugh, crap, try the other function"
+      "text": "[weak-profanity], try the other function"
     },
     {
       "id": "explicit_all_caps",

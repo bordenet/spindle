@@ -42,9 +42,10 @@ gitleaks over full history.
 | Topics | Done |
 | Gitleaks clean history; no real transcripts | Done |
 | Synthetic fixtures only (`/Users/example`) | Done |
+| No swear words in current tree (fixtures use placeholders) | Done |
 | GitHub About description matches M0 | **Needs owner** (API token gets 403) |
-| `spindle doctor` on owner's Mac | **Needs owner or Mac worker** |
-| Flip visibility to public | **Owner decision** |
+| `spindle doctor` on owner's Mac | Done (owner confirmed) |
+| Flip visibility to public | Pending |
 
 Suggested About text (paste in GitHub Settings → General):
 

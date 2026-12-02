@@ -19,9 +19,9 @@ to the score:
 
 | tier | examples the owner gave | weight |
 | --- | --- | --- |
-| hard | words in the f\* / s\* class | 6 |
-| mid | wtf, damn | 3 |
-| weak | crap, ugh | add-on only, not a hit by themselves |
+| hard | strongest swear words (not spelled here) | 6 |
+| mid | mid-strength swear / anger shorthand (not spelled here) | 3 |
+| weak | mild annoyance words (not spelled here) | add-on only, not a hit by themselves |
 
 Only the human's typed turns count as the human speaking. Hook output,
 system reminders, tool results, and assistant text are data about the
