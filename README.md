@@ -151,7 +151,7 @@ shipped.
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |
 | `docs/agents/` | Session, memory, and skill paths per agent |
 | `docs/signals.md` | How frustration evidence is allowed to be counted |
-| `docs/milestones/` | M1–M3 acceptance packets |
+| `docs/milestones/` | M1 through M3 acceptance packets |
 | `docs/m0-status.md` | Early milestone checklist |
 
 ## Development
