@@ -41,7 +41,10 @@ They are not, by themselves, frustration.
 
 A recurring pattern needs at least two episodes in at least two root
 sessions. A subagent rollout counts toward its parent session, not as a
-second independent episode. Orchestrator polling loops (the same
+second independent episode. In M3, `spindle propose` applies a dev gate
+instead: `--min-evidence` (default 2) requires at least that many findings
+and that many distinct ingested sessions for the same `signal_kind` before
+writing a proposal artifact. Orchestrator polling loops (the same
 `wait_agent` / `sleep` pair repeated) are a real derailment, not idle time.
 
 **Not yet observed on the owner's machine by this repository.** The notes

@@ -6,12 +6,12 @@ import pytest
 
 from spindle.cli import main
 
-_STUBS = ("report", "propose", "measure", "run", "show", "apply")
+_STUBS = ("report", "measure", "run", "show")
 
 
 def test_stub_commands_return_not_implemented(capsys: pytest.CaptureFixture[str]) -> None:
     for command in _STUBS:
-        argv = [command, "synthetic-id"] if command in {"show", "apply"} else [command]
+        argv = [command, "synthetic-id"] if command == "show" else [command]
         assert main(argv) == 1
         err = capsys.readouterr().err
         assert "not implemented yet" in err
