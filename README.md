@@ -6,13 +6,17 @@ You stay in control. Proposals are diffs you accept or reject. Spindle never wri
 
 The name comes from sleep spindles: short bursts of brain activity during sleep that help lock in the day's experiences, especially the emotionally charged ones. Frustration in a session is the signal that something is worth learning from.
 
-The idea comes from Lamis Mukta (Anthropic),
+Spindle is inspired by Lamis Mukta (Anthropic),
 [Learning While You Sleep: Beyond Memory to Dreaming](https://www.youtube.com/watch?v=tTcxVv8HHNw)
-at AI Native DevCon London 2026. Memory written inside a single session cannot
-see patterns across sessions. As Mukta put it: "when you get frustrated that
-your agent keeps making the same mistake over sessions, it just doesn't
-understand how frustrating that is, because it has a new context window in
-each of those."
+at AI Native DevCon London 2026. Her talk is about dreaming at the scale the
+big AI labs can build. This repo is an attempt for mere mortals: a local,
+offline tool one person can run over their own coding-agent sessions.
+Memory written inside a single session cannot see patterns across sessions.
+As Mukta put it: "when you get frustrated that your agent keeps making the
+same mistake over sessions, it just doesn't understand how frustrating that
+is, because it has a new context window in each of those."
+
+[![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
 ## What works today (M0)
 
