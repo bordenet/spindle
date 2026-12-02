@@ -53,10 +53,12 @@ and QA has a PASS table for that milestone's acceptance criteria.
 | M5 | `spindle report` summarizes DB + proposals; `run` includes report | **done** on `main` (`#22`) |
 | M6 | Amp legacy local-thread ingest (hosted threads out of scope) | **done** on `main` (`#25`) |
 | M7 | Cursor IDE `state.vscdb` composer ingest (CLI transcripts already ship) | **done** on `main` (`#28`) |
+| M8 | `spindle show` prints one finding (+ turn context) from SQLite | **open** — `docs/milestones/m8-show.md` |
 
 Packet definitions live in `docs/milestones/`. Do not reopen sealed milestones
-without a fresh acceptance change. M7 closed; next candidates include `show`
-or `measure`. README must stay honest to the highest merged milestone.
+without a fresh acceptance change. Active packet is M8 (`show`). Later
+candidate: `measure` (one-shot rate). README must stay honest to the highest
+merged milestone.
 
 ### Spindle placement
 
