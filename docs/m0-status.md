@@ -1,7 +1,21 @@
 # Project status
 
-The repository is **public**. M0 through M6 are on `main`. M6 (Amp legacy
-ingest) is in progress on branch `cursor/m6-amp-impl-3e8b`.
+The repository is **public**. M0 through M6 are on `main`. M7 (Cursor IDE
+`state.vscdb` ingest) is open: `docs/milestones/m7-cursor-vscdb.md`.
+
+## M7 (Cursor IDE vscdb) — open
+
+- Packet: `docs/milestones/m7-cursor-vscdb.md` (`spindle-m7-cursor-vscdb`).
+- Goal: ingest `composerData:` / `bubbleId:` rows from global `state.vscdb`
+  alongside existing CLI agent-transcript JSONL.
+- Hosted-only Cursor chats with no local DB rows stay out of scope.
+
+## M6 (Amp legacy ingest) — done on `main`
+
+- Native parser for local Amp thread JSON under `~/.local/share/amp/threads`.
+- Hosted ampcode.com threads out of scope.
+- Merged `#25` after independent QA PASS; status closeout `#26`.
+- Acceptance packet: `docs/milestones/m6-amp-ingest.md`.
 
 ## M5 (report) — done on `main`
 
@@ -73,9 +87,10 @@ gitleaks over full history.
 - Task segmentation refinements, attribution, clustering polish, reports,
   measurement, launchd / `spindle run`.
 - Amp hosted-thread export path (M6 ships legacy local JSON only).
-- Cursor IDE `state.vscdb` composer bubbles (CLI transcripts ingest today).
-- No path in `docs/agents/` has been checked on the owner's Mac with live
-  transcripts beyond `spindle doctor`.
+- Cursor IDE `state.vscdb` composer bubbles (M7 packet open; CLI transcripts
+  already ingest).
+- Owner Mac live proof: Claude Code + Codex ingest via `spindle run`; Cursor
+  IDE still awaiting M7.
 
 ## Public-readiness checklist
 
