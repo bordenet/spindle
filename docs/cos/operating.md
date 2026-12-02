@@ -51,11 +51,11 @@ and QA has a PASS table for that milestone's acceptance criteria.
 | M3 | `spindle propose` emits reviewable diffs; nothing auto-applied | **done** on `main` |
 | M4 | `spindle run` orchestrates ingest → score → propose (report skipped) | **done** on `main` (`#19`) |
 | M5 | `spindle report` summarizes DB + proposals; `run` includes report | **done** on `main` (`#22`) |
+| M6 | Amp legacy local-thread ingest (hosted threads out of scope) | **ready** — [m6-amp-ingest.md](../milestones/m6-amp-ingest.md) |
 
 Packet definitions live in `docs/milestones/`. Do not reopen sealed milestones
-without a fresh acceptance change. M5 closed; next sealed candidate is Amp
-ingest (**M6**) or Cursor `state.vscdb`. README must stay honest to the highest
-merged milestone.
+without a fresh acceptance change. Work M6 next; successive only. README must
+stay honest to the highest merged milestone.
 
 ### Spindle placement
 
