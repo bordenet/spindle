@@ -1,7 +1,7 @@
 # M4: Run
 
 **Correlation:** `spindle-m4-run`
-**Status:** ready
+**Status:** done (merged `#19`, QA PASS on `e57d5bd`)
 **Depends on:** M3 merged on `main`
 
 ## Goal

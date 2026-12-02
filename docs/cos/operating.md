@@ -49,10 +49,11 @@ and QA has a PASS table for that milestone's acceptance criteria.
 | M1 | `spindle ingest` writes redacted sessions/turns into local SQLite | **done** on `main` |
 | M2 | `spindle score` labels frustration / corrective evidence on those turns | **done** on `main` |
 | M3 | `spindle propose` emits reviewable diffs; nothing auto-applied | **done** on `main` |
-| M4 | `spindle run` orchestrates ingest → score → propose (report skipped) | **ready** — [m4-run.md](../milestones/m4-run.md) |
+| M4 | `spindle run` orchestrates ingest → score → propose (report skipped) | **done** on `main` (`#19`) |
 
 Packet definitions live in `docs/milestones/`. Do not reopen sealed milestones
-without a fresh acceptance change. Work M4 next; successive only.
+without a fresh acceptance change. M4 closed; open the next sealed packet before
+more implementation (candidates: `report`, Amp ingest / M5, Cursor `state.vscdb`).
 
 ### Spindle placement
 

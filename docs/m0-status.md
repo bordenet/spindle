@@ -1,12 +1,13 @@
 # Project status
 
-The repository is **public**. M0 through M3 are on `main`. M4 (`spindle run`) is
-in flight on branch `cursor/m4-run-impl-3e8b` until QA PASS and merge.
+The repository is **public**. M0 through M4 are on `main`.
 
-## M4 (run) — ready (implementing)
+## M4 (run) — done on `main`
 
-- `spindle run --home` orchestrates ingest → score → propose; `report` skipped.
-- Acceptance packet: `docs/milestones/m4-run.md` (status updated by CoS after QA).
+- `spindle run --home` orchestrates ingest → score → propose; `report` skipped
+  with an explicit note (no report file).
+- Merged `#19` after independent QA PASS on `e57d5bd`.
+- Acceptance packet: `docs/milestones/m4-run.md`.
 
 ## M3 (propose) — done on `main`
 
