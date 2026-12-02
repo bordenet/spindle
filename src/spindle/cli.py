@@ -10,6 +10,7 @@ from spindle import __version__
 from spindle.doctor import render as render_doctor
 from spindle.ingest import run_ingest
 from spindle.propose.run import run_propose
+from spindle.run.run import run_pipeline
 from spindle.score.run import run_score
 
 _NOT_IMPLEMENTED = "not implemented yet"
@@ -97,8 +98,20 @@ def _parser() -> argparse.ArgumentParser:
     )
     doctor.set_defaults(handler=_doctor)
 
-    run = sub.add_parser("run", help=f"ingest, score, propose, and report ({_NOT_IMPLEMENTED})")
-    run.set_defaults(handler=_unimplemented)
+    run = sub.add_parser(
+        "run",
+        help="Ingest, score, and propose for one home (report skipped in M4)",
+    )
+    run.add_argument("--agent", action="append", default=[], choices=_AGENTS)
+    run.add_argument("--since", default=None)
+    run.add_argument("--min-evidence", type=int, default=2)
+    run.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose agent stores are read and where .spindle is written.",
+    )
+    run.set_defaults(handler=_run)
     return parser
 
 
@@ -138,3 +151,14 @@ def _doctor(args: argparse.Namespace) -> int:
     home = args.home if args.home is not None else Path.home()
     sys.stdout.write(render_doctor(home))
     return 0
+
+
+def _run(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    agents = args.agent if args.agent else None
+    return run_pipeline(
+        home,
+        agents=agents,
+        since=args.since,
+        min_evidence=args.min_evidence,
+    )
