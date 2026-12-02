@@ -1,7 +1,7 @@
 # M3: Propose
 
 **Correlation:** `spindle-m3-propose`
-**Status:** done (pending QA on `cursor/m3-propose-3e8b`)
+**Status:** done (merged `#13`, QA PASS)
 **Depends on:** M2 merged on `main`
 
 ## Goal
