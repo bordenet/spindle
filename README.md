@@ -14,6 +14,8 @@ your agent keeps making the same mistake over sessions, it just doesn't
 understand how frustrating that is, because it has a new context window in
 each of those."
 
+[![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
+
 ## What works today (M0)
 
 M0 is the scaffold. You can install the CLI and run `spindle doctor`. Nothing
