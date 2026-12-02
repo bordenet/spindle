@@ -1,0 +1,162 @@
+"""Read agent stores, redact, and persist to spindle SQLite."""
+
+from __future__ import annotations
+
+import sqlite3
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from spindle.adapters import agent_adapters
+from spindle.adapters.protocol import Adapter
+from spindle.redact import redact
+from spindle.schema import connect
+from spindle.types import Session, Turn
+
+_AGENT_BY_NAME = {a.name: a for a in agent_adapters()}
+
+
+def spindle_db_path(home: Path) -> Path:
+    return home / ".spindle" / "spindle.db"
+
+
+def parse_since(value: str | None) -> datetime | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if len(cleaned) == 10:
+        return datetime.fromisoformat(cleaned)
+    return datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+
+
+def _turn_id(agent: str, session_id: str, seq: int) -> str:
+    return f"{agent}:{session_id}:{seq}"
+
+
+def _session_updated(session: Session) -> datetime | None:
+    if session.updated_at:
+        try:
+            return datetime.fromisoformat(session.updated_at.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+def _filter_since(sessions: list[Session], since: datetime | None) -> list[Session]:
+    if since is None:
+        return sessions
+    out: list[Session] = []
+    for session in sessions:
+        updated = _session_updated(session)
+        if updated is None or updated >= since:
+            out.append(session)
+    return out
+
+
+def _redact_session(session: Session) -> Session:
+    turns = tuple(Turn(seq=t.seq, role=t.role, body=redact(t.body)) for t in session.turns)
+    return Session(
+        agent=session.agent,
+        session_id=session.session_id,
+        cwd=session.cwd,
+        source_path=session.source_path,
+        updated_at=session.updated_at,
+        turns=turns,
+    )
+
+
+def persist_sessions(conn: sqlite3.Connection, sessions: list[Session]) -> int:
+    """Upsert sessions and replace turns. Returns number of sessions written."""
+    written = 0
+    for session in sessions:
+        redacted = _redact_session(session)
+        conn.execute(
+            """
+            INSERT INTO sessions (agent, session_id, cwd, source_path, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (agent, session_id) DO UPDATE SET
+                cwd = excluded.cwd,
+                source_path = excluded.source_path,
+                updated_at = excluded.updated_at
+            """,
+            (
+                redacted.agent,
+                redacted.session_id,
+                redacted.cwd,
+                redacted.source_path,
+                redacted.updated_at,
+            ),
+        )
+        conn.execute(
+            "DELETE FROM turns WHERE agent = ? AND session_id = ?",
+            (redacted.agent, redacted.session_id),
+        )
+        for turn in redacted.turns:
+            conn.execute(
+                """
+                INSERT INTO turns (agent, session_id, turn_id, seq, role, body)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    redacted.agent,
+                    redacted.session_id,
+                    _turn_id(redacted.agent, redacted.session_id, turn.seq),
+                    turn.seq,
+                    turn.role,
+                    turn.body,
+                ),
+            )
+        written += 1
+    conn.commit()
+    return written
+
+
+def ingest_adapter(adapter: Adapter, home: Path) -> tuple[list[Session], str | None]:
+    """Return parsed sessions and an optional skip reason."""
+    from spindle.adapters import parse as adapter_parse
+
+    parser = adapter_parse.parser_for(adapter.name)
+    if parser is None:
+        return [], f"{adapter.name}: ingest not implemented yet (no parser)"
+    return parser(home), None
+
+
+def run_ingest(
+    home: Path,
+    agents: list[str] | None = None,
+    since: str | None = None,
+) -> int:
+    """Ingest selected agents from *home* into *home*/.spindle/spindle.db."""
+    names = agents if agents else list(_AGENT_BY_NAME)
+    unknown = [name for name in names if name not in _AGENT_BY_NAME]
+    if unknown:
+        print(f"spindle ingest: unknown agent(s): {', '.join(unknown)}", file=sys.stderr)
+        return 2
+
+    since_dt = parse_since(since)
+    db_path = spindle_db_path(home)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(db_path)
+
+    total_sessions = 0
+    any_parsed = False
+    for name in names:
+        adapter = _AGENT_BY_NAME[name]
+        sessions, skip = ingest_adapter(adapter, home)
+        if skip:
+            print(f"spindle ingest: {skip}", file=sys.stderr)
+            continue
+        any_parsed = True
+        filtered = _filter_since(sessions, since_dt)
+        total_sessions += persist_sessions(conn, filtered)
+        print(
+            f"spindle ingest: {name}: {len(filtered)} session(s) from {len(sessions)} found",
+            file=sys.stdout,
+        )
+
+    conn.close()
+    if total_sessions == 0 and not any_parsed:
+        return 1
+    return 0

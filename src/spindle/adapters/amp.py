@@ -1,4 +1,4 @@
-"""Amp thread-store locations. Parsing is not implemented in M0.
+"""Amp thread-store locations. Ingest deferred in M1 (no parser yet).
 
 The current Amp client keeps threads on ampcode.com. The path below is the
 older local directory other readers still probe.

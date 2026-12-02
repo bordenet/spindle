@@ -1,0 +1,148 @@
+"""Build a fake home directory from tests/fixtures/*.json for ingest tests."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+_FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def _slug(cwd: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9]+", "-", cwd).strip("-") or "project"
+
+
+def _load(agent: str) -> dict[str, object]:
+    return json.loads((_FIXTURES / f"{agent}.json").read_text(encoding="utf-8"))
+
+
+def materialize_claude_code(home: Path, session_id: str = "claude-synth-1") -> Path:
+    payload = _load("claude-code")
+    cwd = str(payload["cwd"])
+    project = home / ".claude" / "projects" / f"-{_slug(cwd.lstrip('/'))}"
+    project.mkdir(parents=True, exist_ok=True)
+    path = project / f"{session_id}.jsonl"
+    lines: list[str] = []
+    lines.append(json.dumps({"type": "summary", "cwd": cwd}))
+    for signal in payload["signals"]:
+        speaker = signal["speaker"]
+        text = str(signal["text"])
+        if speaker == "human":
+            lines.append(
+                json.dumps(
+                    {
+                        "type": "user",
+                        "message": {"role": "user", "content": [{"type": "text", "text": text}]},
+                    }
+                )
+            )
+        elif speaker == "tool":
+            lines.append(json.dumps({"type": "tool_result", "content": text, "is_error": True}))
+    lines.append(
+        json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "role": "assistant",
+                    "content": [{"type": "text", "text": "Acknowledged."}],
+                },
+            }
+        )
+    )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def materialize_codex(home: Path, session_id: str = "codex-synth-1") -> Path:
+    payload = _load("codex")
+    cwd = str(payload["cwd"])
+    rollout_dir = home / ".codex" / "sessions" / "2026" / "07" / "17"
+    rollout_dir.mkdir(parents=True, exist_ok=True)
+    path = rollout_dir / f"rollout-{session_id}.jsonl"
+    lines: list[str] = []
+    lines.append(json.dumps({"type": "session_meta", "payload": {"id": session_id, "cwd": cwd}}))
+    for signal in payload["signals"]:
+        speaker = signal["speaker"]
+        text = str(signal["text"])
+        if speaker == "human":
+            lines.append(
+                json.dumps(
+                    {
+                        "type": "event_msg",
+                        "payload": {"type": "user_message", "message": text},
+                    }
+                )
+            )
+            lines.append(
+                json.dumps(
+                    {
+                        "type": "response_item",
+                        "payload": {
+                            "type": "message",
+                            "role": "assistant",
+                            "content": "Working on it.",
+                        },
+                    }
+                )
+            )
+        elif speaker == "tool":
+            lines.append(
+                json.dumps(
+                    {
+                        "type": "response_item",
+                        "payload": {"type": "function_call_output", "output": text},
+                    }
+                )
+            )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def materialize_grok_build(home: Path, session_id: str = "grok-synth-1") -> Path:
+    payload = _load("grok-build")
+    cwd = str(payload["cwd"])
+    encoded = f"workspace{cwd.replace('/', '%2F')}"
+    session_dir = home / ".grok" / "sessions" / encoded / session_id
+    session_dir.mkdir(parents=True, exist_ok=True)
+    summary = {
+        "info": {"id": session_id, "cwd": cwd},
+    }
+    (session_dir / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    lines: list[str] = []
+    for signal in payload["signals"]:
+        speaker = signal["speaker"]
+        text = str(signal["text"])
+        if speaker == "human":
+            lines.append(json.dumps({"type": "user_message_chunk", "text": text}))
+        elif speaker == "tool":
+            lines.append(json.dumps({"type": "tool_call", "output": text}))
+    lines.append(json.dumps({"type": "agent_message_chunk", "text": "Done."}))
+    (session_dir / "updates.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return session_dir / "updates.jsonl"
+
+
+def materialize_cursor(home: Path, session_id: str = "cursor-synth-1") -> Path:
+    payload = _load("cursor")
+    cwd = str(payload["cwd"])
+    slug = _slug(cwd)
+    transcript_dir = home / ".cursor" / "projects" / slug / "agent-transcripts"
+    transcript_dir.mkdir(parents=True, exist_ok=True)
+    path = transcript_dir / f"{session_id}.jsonl"
+    lines: list[str] = []
+    for signal in payload["signals"]:
+        speaker = signal["speaker"]
+        text = str(signal["text"])
+        if speaker == "human":
+            lines.append(json.dumps({"role": "user", "text": text, "cwd": cwd}))
+        elif speaker == "tool":
+            lines.append(json.dumps({"role": "tool", "text": text}))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def materialize_all(home: Path) -> None:
+    materialize_claude_code(home)
+    materialize_codex(home)
+    materialize_grok_build(home)
+    materialize_cursor(home)
