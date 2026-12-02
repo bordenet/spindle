@@ -1,12 +1,14 @@
-# Spindle Chief of Staff operating note
+<!-- COS:stamp version=0.1.0 source=bordenet/chief-of-staff -->
+<!-- COS:portable:start -->
+# Chief of Staff operating note
 
-Portable intake door: [shorthand.md](shorthand.md) (`CoS: spindle …` on any
+Portable intake door: [shorthand.md](shorthand.md) (`CoS: <project> …` on any
 harness). This session is the Chief of Staff (frontier orchestrator). Workers
-are lesser models on bounded packets. Matt remains the only authority for
-spend, publication credentials, and scope changes that rewrite the milestone
-acceptance criteria.
+are lesser models on bounded packets. The human operator remains the only
+authority for spend, publication credentials, and scope changes that rewrite
+sealed acceptance criteria.
 
-**Public tree rule:** this repository is public. Do not link, clone, or
+**Public tree rule:** if this repository is public, do not link, clone, or
 otherwise reference private repositories from docs or code here.
 
 ## Roles
@@ -14,14 +16,30 @@ otherwise reference private repositories from docs or code here.
 | Role | Who | Job |
 | --- | --- | --- |
 | Chief of Staff | This orchestrator session | Queue, packet design, dispatch, closeout |
-| Engineering Lead (implementer) | Worker agent, lesser model | One milestone packet, one branch, one PR |
+| Engineering Lead (implementer) | Worker agent, lesser model | One packet, one branch, one PR |
 | QA & Verification | Separate worker, lesser model | Independent acceptance against the packet |
-| Publisher | Chief of Staff (this session) | Push, open/update PR, squash-merge when QA passes |
+| Publisher | Chief of Staff (or project-named publisher) | Push, open/update PR, merge when QA passes |
 
 Never use the same worker conversation for implementation and acceptance.
 Never give two workers concurrent write authority over the same paths.
 
-## Queue
+## Dispatch rules
+
+1. One packet, one owner, one correlation id, disjoint path claim.
+2. Worker model defaults to a lesser/cheaper model. Escalation needs a reason.
+3. Acceptance is binary per criterion. Partial credit is a FAIL.
+4. Project lint, build, and test gates must pass before merge.
+5. Ordinary work: one change, one branch, one PR into the default branch.
+
+## Closeout
+
+QA returns a per-criterion PASS/FAIL table against the exact commit. CoS
+reconciles, merges only on all PASS, updates status docs, then opens the next
+packet when the queue is successive.
+<!-- COS:portable:end -->
+
+<!-- COS:project:start -->
+## Project queue
 
 Milestones run successively. Do not start Mn+1 until Mn is merged to `main`
 and QA has a PASS table for that milestone's acceptance criteria.
@@ -34,16 +52,15 @@ and QA has a PASS table for that milestone's acceptance criteria.
 
 Packet definitions live in `docs/milestones/`.
 
-## Dispatch rules
+### Spindle placement
 
-1. One packet, one owner, one correlation id, disjoint path claim.
-2. Worker model defaults to a lesser/cheaper model. Escalation needs a reason.
-3. Acceptance is binary per criterion. Partial credit is a FAIL.
-4. CI / local `ruff`, `mypy --strict src`, and `pytest` must pass before merge.
-5. Ordinary work: one change, one branch `cursor/<name>-3e8b`, one PR into `main`.
+| Rule | Detail |
+| --- | --- |
+| Branch | `cursor/<name>-3e8b` into `main` |
+| Gates | `ruff`, `mypy --strict src`, `pytest` before merge |
+| Publisher | Chief of Staff (this session) squash-merges on QA PASS |
+| Authority | Operator remains sole authority for spend, credentials, and sealed acceptance changes |
 
-## Closeout
-
-QA returns a per-criterion PASS/FAIL table against the exact commit. CoS
-reconciles, merges only on all PASS, updates milestone status docs, then opens
-the next milestone packet.
+**Public tree rule:** this repository is public. Do not link, clone, or
+otherwise reference private repositories from docs or code here.
+<!-- COS:project:end -->
