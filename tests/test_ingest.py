@@ -14,7 +14,7 @@ from synthetic_home import (
     materialize_codex,
 )
 
-_STUBS = ("measure", "show")
+_STUBS = ("measure",)
 
 
 def test_schema_version_and_tables(tmp_path: Path) -> None:
