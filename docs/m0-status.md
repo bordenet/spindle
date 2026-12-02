@@ -1,13 +1,14 @@
 # Project status
 
-The repository is **public**. M0 through M7 are on `main`. M8 (`spindle show`)
-is open: `docs/milestones/m8-show.md`.
+The repository is **public**. M0 through M8 are on `main`.
 
-## M8 (show) — open
+## M8 (show) — done on `main`
 
-- Packet: `docs/milestones/m8-show.md` (`spindle-m8-show`).
-- Goal: print one `score_findings` row and cited turn context; read-only.
+- `spindle show <finding_id>` prints one `score_findings` row plus cited turn
+  context (read-only).
+- Merged `#31` after independent QA PASS on `c31c665` and Local Mac proof.
 - `measure` remains deferred.
+- Acceptance packet: `docs/milestones/m8-show.md`.
 
 ## M7 (Cursor IDE vscdb) — done on `main`
 
