@@ -13,6 +13,7 @@ from spindle.propose.run import run_propose
 from spindle.report.run import run_report
 from spindle.run.run import run_pipeline
 from spindle.score.run import run_score
+from spindle.show.run import run_show
 
 _NOT_IMPLEMENTED = "not implemented yet"
 _AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp")
@@ -79,9 +80,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     propose.set_defaults(handler=_propose)
 
-    show = sub.add_parser("show", help=f"Show one finding ({_NOT_IMPLEMENTED})")
-    show.add_argument("id")
-    show.set_defaults(handler=_unimplemented)
+    show = sub.add_parser("show", help="Show one score finding and cited turn")
+    show.add_argument("id", metavar="finding_id", help="Stable finding id from score/propose")
+    show.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose .spindle/spindle.db is read.",
+    )
+    show.set_defaults(handler=_show)
 
     apply = sub.add_parser("apply", help="Dry-run only: refuses to write agent stores")
     apply.add_argument("id")
@@ -157,6 +164,11 @@ def _apply_dry_run(args: argparse.Namespace) -> int:
         file=sys.stderr,
     )
     return 1
+
+
+def _show(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    return run_show(home, args.id)
 
 
 def _doctor(args: argparse.Namespace) -> int:
