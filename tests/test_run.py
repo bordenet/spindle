@@ -9,6 +9,7 @@ import pytest
 from spindle.cli import main
 from spindle.ingest import spindle_db_path
 from spindle.propose.run import proposals_dir
+from spindle.report.run import report_path
 from spindle.run.run import run_pipeline
 from spindle.schema import connect
 from synthetic_home import materialize_all, materialize_codex
@@ -36,14 +37,13 @@ def test_run_happy_path_synthetic_home(tmp_path: Path, capsys: pytest.CaptureFix
     materialize_all(tmp_path)
     assert main(["run", "--home", str(tmp_path)]) == 0
     out = capsys.readouterr()
-    assert "report is not part of this milestone" in out.err
+    assert "report is not part of this milestone" not in out.err
     assert spindle_db_path(tmp_path).is_file()
     assert _count_sessions(tmp_path) > 0
     assert _count_findings(tmp_path) > 0
     proposals = list(proposals_dir(tmp_path).glob("prop-*.md"))
     assert proposals
-    report_paths = list((tmp_path / ".spindle").rglob("report*"))
-    assert report_paths == []
+    assert report_path(tmp_path, format="md").is_file()
 
 
 def test_run_short_circuit_on_ingest(tmp_path: Path) -> None:
@@ -94,7 +94,7 @@ def test_run_amp_skip_does_not_fail_when_others_ingest(tmp_path: Path, capsys) -
     assert main(["run", "--home", str(tmp_path), "--agent", "codex", "--agent", "amp"]) == 0
     err = capsys.readouterr().err
     assert "amp" in err
-    assert "report is not part of this milestone" in err
+    assert report_path(tmp_path, format="md").is_file()
 
 
 def test_run_cli_entrypoint(tmp_path: Path) -> None:
@@ -108,5 +108,6 @@ def test_run_cli_entrypoint(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 0
-    assert "report is not part of this milestone" in result.stderr
+    assert "report is not part of this milestone" not in result.stderr
     assert list(proposals_dir(tmp_path).glob("prop-*.md"))
+    assert report_path(tmp_path, format="md").is_file()
