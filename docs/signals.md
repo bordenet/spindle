@@ -19,7 +19,7 @@ to the score:
 
 | tier | examples the owner gave | weight |
 | --- | --- | --- |
-| hard | words in the f\* / s\* class | 6 |
+| hard | strongest swear words (not spelled here) | 6 |
 | mid | mid-strength swear / anger shorthand (not spelled here) | 3 |
 | weak | mild annoyance words (not spelled here) | add-on only, not a hit by themselves |
 
