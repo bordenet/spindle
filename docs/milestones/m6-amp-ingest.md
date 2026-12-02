@@ -1,7 +1,7 @@
 # M6: Amp legacy ingest
 
 **Correlation:** `spindle-m6-amp-ingest`
-**Status:** ready
+**Status:** done (merged `#25`, QA PASS on `1526a6c`)
 **Depends on:** M5 merged on `main`
 
 ## Goal
