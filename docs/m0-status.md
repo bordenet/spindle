@@ -1,6 +1,6 @@
 # Project status
 
-The repository is **public**. M0 through M5 are on `main`. M6 (Amp legacy
+The repository is **public**. M0 through M6 are on `main`. M6 (Amp legacy
 ingest) is in progress on branch `cursor/m6-amp-impl-3e8b`.
 
 ## M5 (report) — done on `main`
