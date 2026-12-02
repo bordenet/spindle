@@ -1,21 +1,21 @@
 # Project status
 
-The repository is **public**. M0 through M8 are on `main`. M9 (`spindle measure`)
-is open: `docs/milestones/m9-measure.md`.
+The repository is **public**. M0 through M9 are on `main`.
 
-## M9 (measure) — open
+## M9 (measure) — done on `main`
 
-- Packet: `docs/milestones/m9-measure.md` (`spindle-m9-measure`).
-- Goal: print one-shot rate from existing `corrective_turn` findings.
-  One task = one ingested session. Read-only.
+- `spindle measure` prints the session one-shot rate from `corrective_turn`
+  findings (read-only). One task = one ingested session.
+- Merged `#34` after CI PASS on `c4ff8a8` and Local Mac proof.
+- No measured rate from a real home is stored in this repository.
 - Task segmentation, attribution, and clustering stay deferred.
+- Acceptance packet: `docs/milestones/m9-measure.md`.
 
 ## M8 (show) — done on `main`
 
 - `spindle show <finding_id>` prints one `score_findings` row plus cited turn
   context (read-only).
 - Merged `#31` after independent QA PASS on `c31c665` and Local Mac proof.
-- `measure` remains deferred.
 - Acceptance packet: `docs/milestones/m8-show.md`.
 
 ## M7 (Cursor IDE vscdb) — done on `main`
@@ -101,8 +101,7 @@ gitleaks over full history.
 
 ## Left for later
 
-- Task segmentation refinements, attribution, clustering polish, reports,
-  measurement, launchd / `spindle run`.
+- Task segmentation, attribution, clustering, launchd.
 - Amp hosted-thread export path (M6 ships legacy local JSON only).
 - Cursor IDE `state.vscdb` composer bubbles (M7 done on `main`; CLI transcripts
   also ingest).
