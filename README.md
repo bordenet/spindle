@@ -4,7 +4,7 @@ Your coding agent forgets. A new session starts cold, repeats yesterday's bad ed
 
 You stay in control. Proposals are diffs you accept or reject. Spindle never writes into your agent stores.
 
-The name comes from sleep spindles: short bursts of brain activity during sleep that help lock in the day's experiences, especially the emotionally charged ones. Frustration in a session is the signal that something is worth learning from.
+The name comes from [sleep spindles](https://en.wikipedia.org/wiki/Sleep_spindle): short bursts of brain activity during sleep that help lock in the day's experiences, especially the emotionally charged ones. Frustration in a session is the signal that something is worth learning from.
 
 Spindle is inspired by Lamis Mukta (Anthropic),
 [Learning While You Sleep: Beyond Memory to Dreaming](https://www.youtube.com/watch?v=tTcxVv8HHNw)
