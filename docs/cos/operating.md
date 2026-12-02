@@ -55,10 +55,12 @@ and QA has a PASS table for that milestone's acceptance criteria.
 | M7 | Cursor IDE `state.vscdb` composer ingest (CLI transcripts already ship) | **done** on `main` (`#28`) |
 | M8 | `spindle show` prints one finding (+ turn context) from SQLite | **done** on `main` (`#31`) |
 | M9 | `spindle measure` reports session one-shot rate (per agent, repo, day) | **done** on `main` (`#34`) |
+| M10 | Task segmentation; `measure` uses task one-shot rate | **open** (packet) |
 
 Packet definitions live in `docs/milestones/`. Do not reopen sealed milestones
-without a fresh acceptance change. M9 closed. Next candidate: task
-segmentation. README must stay honest to the highest merged milestone.
+without a fresh acceptance change. M10 packet open: task segmentation +
+task-unit measure (clean break). README must stay honest to the highest
+merged milestone until the implementation lands.
 
 ### Spindle placement
 

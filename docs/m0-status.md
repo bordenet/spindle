@@ -1,6 +1,12 @@
 # Project status
 
-The repository is **public**. M0 through M9 are on `main`.
+The repository is **public**. M0 through M9 are on `main`. M10 packet is open.
+
+## M10 (segment) — open (packet)
+
+- Acceptance packet: `docs/milestones/m10-segment.md`.
+- Sealed: clean-break task-unit measure after `spindle segment`.
+- Implementation and Local Mac proof are later PRs.
 
 ## M9 (measure) — done on `main`
 
@@ -101,7 +107,7 @@ gitleaks over full history.
 
 ## Left for later
 
-- Task segmentation, attribution, clustering, launchd.
+- Attribution, clustering, launchd (task segmentation is M10).
 - Amp hosted-thread export path (M6 ships legacy local JSON only).
 - Cursor IDE `state.vscdb` composer bubbles (M7 done on `main`; CLI transcripts
   also ingest).
