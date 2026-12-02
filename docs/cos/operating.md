@@ -1,10 +1,14 @@
 # Spindle Chief of Staff operating note
 
 Adapted from [bordenet/shipit](https://github.com/bordenet/shipit) CoS /
-Program Coordinator practice for this smaller MIT repo. This session is the
-Chief of Staff (frontier orchestrator). Workers are lesser models on bounded
-packets. Matt remains the only authority for spend, publication credentials,
-and scope changes that rewrite the milestone acceptance criteria.
+Program Coordinator practice for this smaller MIT repo. The portable intake
+door is documented in [shorthand.md](shorthand.md): start a directive with
+`CoS: spindle …` on any harness.
+
+This session is the Chief of Staff (frontier orchestrator). Workers are
+lesser models on bounded packets. Matt remains the only authority for spend,
+publication credentials, and scope changes that rewrite the milestone
+acceptance criteria.
 
 ## Roles
 
