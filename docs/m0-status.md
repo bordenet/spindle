@@ -1,8 +1,24 @@
 # Project status
 
-The repository is **public**. M0 shipped the scaffold; M1 adds ingestion.
+The repository is **public**. M0 through M3 are on `main`.
 
-## M1 (ingest) — done on branch `cursor/m1-ingest-3e8b`
+## M3 (propose) — done on `main`
+
+- `spindle propose --home` writes reviewable `.md` / `.diff` artifacts under
+  `<home>/.spindle/proposals/` from `score_findings`.
+- Recurrence gate: `--min-evidence` defaults to 2 sessions.
+- Idempotent re-propose for unchanged findings.
+- `spindle apply` is dry-run only (refuses agent-store writes).
+- `spindle run` remains a stub (`not implemented yet`).
+
+## M2 (score) — done on `main`
+
+- `spindle score --home` labels explicit, behavioral, outcome, and corrective
+  evidence on ingested turns into `score_findings`.
+- Deterministic checks only; see `docs/signals.md`.
+- Idempotent re-score for unchanged sessions.
+
+## M1 (ingest) — done on `main`
 
 - `spindle ingest` reads Claude Code, Codex, Grok Build, and Cursor CLI
   agent-transcripts via native parsers; Amp reports a safe skip message.
@@ -10,7 +26,7 @@ The repository is **public**. M0 shipped the scaffold; M1 adds ingestion.
   human, tool, assistant).
 - Redaction before persist (stdlib regexes).
 - Idempotent re-ingest per session id.
-- `spindle doctor` unchanged; other pipeline commands remain stubbed.
+- `spindle doctor` unchanged.
 
 ## M0 — done on `main`
 
@@ -24,24 +40,25 @@ The repository is **public**. M0 shipped the scaffold; M1 adds ingestion.
 - Repo topics set: `ai-agents`, `claude-code`, `codex`, `cursor`,
   `memory`, `developer-tools`.
 
-## How it was checked
+## How it was checked (CoS reconcile, 2026-12-02)
 
-`uv run ruff check`, `uv run ruff format --check`, `uv run mypy --strict src`,
-and `uv run pytest` on the M1 branch. Tool-evaluation commands and output
-excerpts are in `docs/adr/evidence/2026-12-02-tool-runs.md`. Those tools were
-not pointed at `/home/ubuntu`. CI runs the same checks plus gitleaks over full
-history.
+On `main` (`a5e1bad` lineage):
 
-## M2 (score) — in review
+- `uv run ruff check .` → 0
+- `uv run ruff format --check .` → 0
+- `uv run mypy --strict src` → 0
+- `uv run pytest` → 0 (45 passed)
+- Synthetic home: `ingest` → `score` → `propose` → 0; Amp safe-skip;
+  re-run counts stable; `apply` dry-run refuses writes; `run` stub exits 1
 
-- `spindle score --home` labels explicit, behavioral, outcome, and corrective
-  evidence on ingested turns into `score_findings`.
-- Deterministic checks only; see `docs/signals.md`.
+Earlier tool-evaluation excerpts remain in
+`docs/adr/evidence/2026-12-02-tool-runs.md`. CI runs the same checks plus
+gitleaks over full history.
 
-## Left for later milestones
+## Left for later
 
-- Task segmentation, attribution, clustering, proposals, reports, measurement,
-  launchd.
+- Task segmentation refinements, attribution, clustering polish, reports,
+  measurement, launchd / `spindle run`.
 - Amp local thread parser (format not stabilized in docs).
 - Cursor IDE `state.vscdb` composer bubbles (CLI transcripts ingest today).
 - No path in `docs/agents/` has been checked on the owner's Mac with live
@@ -52,7 +69,7 @@ history.
 | Item | State |
 | --- | --- |
 | MIT `LICENSE` (copyright 2026 Matt Bordenet) | Done |
-| README claims only what is implemented | Done (M1 ingest) |
+| README claims only what is implemented | Done (M3) |
 | Topics | Done |
 | Gitleaks clean history; no real transcripts | Done |
 | Synthetic fixtures only (`/Users/example`) | Done |
@@ -63,9 +80,9 @@ history.
 
 Suggested About text (paste in GitHub Settings → General):
 
-> Offline consolidation for AI coding-agent memory. M1 ingests local agent
-> sessions into SQLite with redaction; scoring and proposals are not
-> implemented yet.
+> Offline consolidation for AI coding-agent memory. Ingests local agent
+> sessions into SQLite with redaction, scores frustration signals, and emits
+> reviewable memory/skill proposals (nothing auto-applied).
 
 ## Decisions that need a human
 
