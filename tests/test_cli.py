@@ -6,16 +6,6 @@ import pytest
 
 from spindle.cli import main
 
-_STUBS = ("measure",)
-
-
-def test_stub_commands_return_not_implemented(capsys: pytest.CaptureFixture[str]) -> None:
-    for command in _STUBS:
-        argv = [command, "synthetic-id"] if command == "show" else [command]
-        assert main(argv) == 1
-        err = capsys.readouterr().err
-        assert "not implemented yet" in err
-
 
 def test_ingest_accepts_agent_and_since(tmp_path: Path) -> None:
     from synthetic_home import materialize_codex

@@ -32,7 +32,7 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M8)
+## What works today (M9)
 
 M1 adds ingestion; M2 adds scoring; M3 adds proposals; M4 adds `spindle run`;
 M5 adds `spindle report` and wires report into `run`. M6 adds a native parser
@@ -43,6 +43,10 @@ existing Cursor CLI `agent-transcripts` JSONL. **Hosted ampcode.com threads**
 and **hosted-only Cursor chats with no local DB rows** are out of scope. The
 nightly entry point is ingest → score → propose → report for one `--home`.
 M8 adds `spindle show` to inspect a single finding from the database.
+M9 adds `spindle measure`, a read-only one-shot rate. One task is one ingested
+session. A session counts as one-shot when it has zero `corrective_turn`
+findings. The command prints that share overall and per agent, repo (`cwd`),
+and day. It does not segment tasks inside a session.
 Agent stores are read-only. Secrets are redacted before anything is written to
 the spindle database.
 
@@ -67,6 +71,11 @@ Shipped:
 - `spindle show`: read-only print of one `score_findings` row plus the cited
   turn's role and body (and optional neighbor turns) for a stable
   `finding_id`; stdout only
+- `spindle measure`: read-only one-shot rate on stdout. One task is one
+  ingested session. The rate is sessions with zero `corrective_turn` findings
+  over sessions in the group, per agent, per repo (`cwd`), and per day.
+  `--since YYYY-MM-DD` compares before and on-or-after windows. No number in
+  this repository is a measured rate from a real home
 - SQLite schema: sessions, turns, and `score_findings`
 - Stdlib redaction before persist
 - Docs for agent store layouts, signal rules, and the ingestion ADR
@@ -76,18 +85,19 @@ Not built yet. These commands exit non-zero and print `not implemented yet`
 (except `apply`, which dry-run refuses to touch agent stores):
 
 - Task segmentation, attribution, clustering
-- `spindle measure` (one-shot rate over time)
 
-Next steps: segment tasks and measure one-shot rate over time.
+Next steps: segment tasks within a session.
 
 ## One-shot rate
 
-The success metric, once measurement exists, is the one-shot rate: the share
-of tasks finished with zero corrective user turns. A corrective turn is a
-later human turn that says the previous attempt was wrong, incomplete, or
-off-target. Report it per agent, per repo, over time. Spindle labels a first-cut
-corrective turn in M2 (see `docs/signals.md`). It does not yet report a
-measured one-shot rate. No number in this repository is a measured one-shot rate.
+The success metric is the one-shot rate: the share of tasks finished with
+zero corrective user turns. For M9, one task is one ingested session. A
+session is one-shot when `spindle score` stored zero `corrective_turn`
+findings for it. `spindle measure` prints that share per agent, per repo
+(`sessions.cwd`), and per day. A corrective turn is a later human turn that
+says the previous attempt was wrong, incomplete, or off-target. Spindle
+labels that turn in M2 (see `docs/signals.md`). No number in this repository
+is a measured one-shot rate from a real home.
 
 ## Quickstart
 
@@ -180,12 +190,13 @@ exit non-zero with a clear message. `--home` matches other commands.
 | `src/spindle/redact/` | Redaction before persist |
 | `src/spindle/run/` | Ingest → score → propose → report orchestration |
 | `src/spindle/show/` | Single-finding display from SQLite |
+| `src/spindle/measure/` | Session one-shot rate from `corrective_turn` findings |
 | `src/spindle/cli.py` | CLI entry points |
 | `docs/why-not-claude-md.md` | How spindle relates to `CLAUDE.md`, skills, and memories |
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |
 | `docs/agents/` | Session, memory, and skill paths per agent |
 | `docs/signals.md` | How frustration evidence is allowed to be counted |
-| `docs/milestones/` | M1 through M8 acceptance packets |
+| `docs/milestones/` | M1 through M9 acceptance packets |
 | `docs/cos/` | Embedded Chief-of-Staff kit (from [chief-of-staff](https://github.com/bordenet/chief-of-staff)) |
 | `docs/m0-status.md` | Early milestone checklist |
 

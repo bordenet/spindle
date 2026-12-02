@@ -4,7 +4,6 @@ import pytest
 
 from spindle.attribute import attribute
 from spindle.cluster import cluster
-from spindle.measure import measure
 from spindle.propose import propose
 from spindle.redact import redact
 from spindle.report import render
@@ -33,7 +32,6 @@ def test_redact_works() -> None:
         lambda: cluster([]),
         lambda: propose([]),
         lambda: render(object(), format="md"),
-        lambda: measure(object()),
     ],
 )
 def test_pipeline_modules_refuse(call: object) -> None:
