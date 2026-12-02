@@ -9,6 +9,7 @@ from spindle.redact import redact
 from spindle.schema import SCHEMA_VERSION, connect
 from synthetic_home import (
     materialize_all,
+    materialize_amp,
     materialize_claude_code,
     materialize_codex,
 )
@@ -100,10 +101,46 @@ def test_cli_ingest_with_home(tmp_path: Path) -> None:
     assert main(["ingest", "--home", str(tmp_path)]) == 0
 
 
-def test_amp_reports_skip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["ingest", "--home", str(tmp_path), "--agent", "amp"]) == 1
+def test_amp_ingest_only(tmp_path: Path) -> None:
+    materialize_amp(tmp_path)
+    assert run_ingest(tmp_path, agents=["amp"]) == 0
+    conn = sqlite3.connect(spindle_db_path(tmp_path))
+    row = conn.execute("SELECT COUNT(*) FROM sessions WHERE agent = 'amp'").fetchone()
+    assert row is not None and row[0] >= 1
+    roles = {
+        r[0] for r in conn.execute("SELECT DISTINCT role FROM turns WHERE agent = 'amp'").fetchall()
+    }
+    assert "human" in roles
+    assert "tool" in roles
+    conn.close()
+
+
+def test_amp_ingest_all_agents_no_parser_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    materialize_all(tmp_path)
+    assert main(["ingest", "--home", str(tmp_path)]) == 0
     err = capsys.readouterr().err
-    assert "amp" in err
+    assert "no parser" not in err
+
+
+def test_amp_ingest_idempotent(tmp_path: Path) -> None:
+    materialize_amp(tmp_path)
+    assert run_ingest(tmp_path, agents=["amp"]) == 0
+    conn = sqlite3.connect(spindle_db_path(tmp_path))
+    first = conn.execute("SELECT COUNT(*) FROM turns WHERE agent = 'amp'").fetchone()[0]
+    conn.close()
+    assert run_ingest(tmp_path, agents=["amp"]) == 0
+    conn = sqlite3.connect(spindle_db_path(tmp_path))
+    second = conn.execute("SELECT COUNT(*) FROM turns WHERE agent = 'amp'").fetchone()[0]
+    conn.close()
+    assert first == second
+
+
+def test_amp_missing_threads_non_fatal(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_ingest(tmp_path, agents=["amp"]) == 0
+    err = capsys.readouterr().err
+    assert "no parser" not in err
 
 
 def test_stub_commands_still_refuse(capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,8 +1,4 @@
-"""Amp thread-store locations. Ingest deferred in M1 (no parser yet).
-
-The current Amp client keeps threads on ampcode.com. The path below is the
-older local directory other readers still probe.
-"""
+"""Amp thread-store locations. M6 ingests legacy local JSON under threads/."""
 
 import os
 from pathlib import Path

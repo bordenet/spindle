@@ -231,7 +231,10 @@ def parse_cursor_cli(home: Path) -> list[Session]:
 
 
 def parser_for(name: str) -> Parser | None:
+    from spindle.adapters.parse_amp import parse_amp
+
     return {
+        "amp": parse_amp,
         "claude-code": parse_claude_code,
         "codex": parse_codex,
         "grok-build": parse_grok_build,

@@ -128,6 +128,55 @@ def materialize_grok_build(home: Path, session_id: str = "grok-synth-1") -> Path
     return session_dir / "updates.jsonl"
 
 
+def materialize_amp(home: Path, thread_id: str = "T-synthetic-amp-1") -> Path:
+    payload = _load("amp")
+    cwd = str(payload["cwd"])
+    threads = home / ".local" / "share" / "amp" / "threads"
+    threads.mkdir(parents=True, exist_ok=True)
+    path = threads / f"{thread_id}.json"
+    messages: list[dict[str, object]] = []
+    for signal in payload["signals"]:
+        speaker = signal["speaker"]
+        text = str(signal["text"])
+        if speaker == "human":
+            messages.append({"role": "user", "content": [{"type": "text", "text": text}]})
+        elif speaker == "tool":
+            repeat = int(signal.get("repeats", 1))
+            for _ in range(max(1, repeat)):
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "tool_result",
+                                "run": {
+                                    "status": "done",
+                                    "result": {
+                                        "output": text,
+                                        "exitCode": signal.get("exit_code", 0),
+                                    },
+                                },
+                            }
+                        ],
+                    }
+                )
+    messages.append(
+        {
+            "role": "assistant",
+            "content": [{"type": "text", "text": "Acknowledged."}],
+        }
+    )
+    thread = {
+        "id": thread_id,
+        "title": "Synthetic Amp thread",
+        "created": 1767337445000,
+        "env": {"initial": {"trees": [{"uri": f"file://{cwd}"}]}},
+        "messages": messages,
+    }
+    path.write_text(json.dumps(thread), encoding="utf-8")
+    return path
+
+
 def materialize_cursor(home: Path, session_id: str = "cursor-synth-1") -> Path:
     payload = _load("cursor")
     cwd = str(payload["cwd"])
@@ -150,6 +199,7 @@ def materialize_cursor(home: Path, session_id: str = "cursor-synth-1") -> Path:
 
 
 def materialize_all(home: Path) -> None:
+    materialize_amp(home)
     materialize_claude_code(home)
     materialize_codex(home)
     materialize_grok_build(home)
