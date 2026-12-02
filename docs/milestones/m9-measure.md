@@ -1,7 +1,7 @@
 # M9: `spindle measure`
 
 **Correlation:** `spindle-m9-measure`
-**Status:** open (packet only; implementation is a later PR)
+**Status:** done (merged `#34`, CI PASS + Local Mac proof on `c4ff8a8`)
 **Depends on:** M8 merged on `main`
 
 ## Goal
