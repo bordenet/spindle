@@ -6,7 +6,7 @@ import pytest
 
 from spindle.cli import main
 
-_STUBS = ("score", "report", "propose", "measure", "run", "show", "apply")
+_STUBS = ("report", "propose", "measure", "run", "show", "apply")
 
 
 def test_stub_commands_return_not_implemented(capsys: pytest.CaptureFixture[str]) -> None:
@@ -43,12 +43,14 @@ def test_report_rejects_unknown_format() -> None:
     assert raised.value.code != 0
 
 
-def test_module_entrypoint_matches_the_library() -> None:
+def test_module_entrypoint_matches_the_library(tmp_path: Path) -> None:
     result = subprocess.run(
-        [sys.executable, "-m", "spindle", "score"],
+        [sys.executable, "-m", "spindle", "score", "--home", str(tmp_path)],
         check=False,
         capture_output=True,
         text=True,
+        env={**__import__("os").environ, "PYTHONPATH": "src"},
+        cwd=Path(__file__).resolve().parents[1],
     )
     assert result.returncode == 1
-    assert "not implemented yet" in result.stderr
+    assert "run ingest first" in result.stderr

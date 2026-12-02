@@ -1,7 +1,7 @@
 # M2: Score
 
 **Correlation:** `spindle-m2-score`
-**Status:** ready for implementer
+**Status:** in review (`cursor/m2-score-3e8b`)
 **Depends on:** M1 merged on `main` (`38f9010` or later)
 
 ## Goal

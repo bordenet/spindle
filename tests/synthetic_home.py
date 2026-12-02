@@ -38,7 +38,9 @@ def materialize_claude_code(home: Path, session_id: str = "claude-synth-1") -> P
                 )
             )
         elif speaker == "tool":
-            lines.append(json.dumps({"type": "tool_result", "content": text, "is_error": True}))
+            repeat = int(signal.get("repeats", 1))
+            for _ in range(repeat):
+                lines.append(json.dumps({"type": "tool_result", "content": text, "is_error": True}))
     lines.append(
         json.dumps(
             {
@@ -87,14 +89,16 @@ def materialize_codex(home: Path, session_id: str = "codex-synth-1") -> Path:
                 )
             )
         elif speaker == "tool":
-            lines.append(
-                json.dumps(
-                    {
-                        "type": "response_item",
-                        "payload": {"type": "function_call_output", "output": text},
-                    }
+            repeat = int(signal.get("repeats", 1))
+            for _ in range(repeat):
+                lines.append(
+                    json.dumps(
+                        {
+                            "type": "response_item",
+                            "payload": {"type": "function_call_output", "output": text},
+                        }
+                    )
                 )
-            )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 
@@ -116,7 +120,9 @@ def materialize_grok_build(home: Path, session_id: str = "grok-synth-1") -> Path
         if speaker == "human":
             lines.append(json.dumps({"type": "user_message_chunk", "text": text}))
         elif speaker == "tool":
-            lines.append(json.dumps({"type": "tool_call", "output": text}))
+            repeat = int(signal.get("repeats", 1))
+            for _ in range(max(1, repeat)):
+                lines.append(json.dumps({"type": "tool_call", "output": text}))
     lines.append(json.dumps({"type": "agent_message_chunk", "text": "Done."}))
     (session_dir / "updates.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return session_dir / "updates.jsonl"
@@ -136,7 +142,9 @@ def materialize_cursor(home: Path, session_id: str = "cursor-synth-1") -> Path:
         if speaker == "human":
             lines.append(json.dumps({"role": "user", "text": text, "cwd": cwd}))
         elif speaker == "tool":
-            lines.append(json.dumps({"role": "tool", "text": text}))
+            repeat = int(signal.get("repeats", 1))
+            for _ in range(max(1, repeat)):
+                lines.append(json.dumps({"role": "tool", "text": text}))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
 

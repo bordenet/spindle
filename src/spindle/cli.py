@@ -9,6 +9,7 @@ from typing import cast
 from spindle import __version__
 from spindle.doctor import render as render_doctor
 from spindle.ingest import run_ingest
+from spindle.score.run import run_score
 
 _NOT_IMPLEMENTED = "not implemented yet"
 _AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp")
@@ -44,8 +45,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     ingest.set_defaults(handler=_ingest)
 
-    score = sub.add_parser("score", help=f"Score tasks ({_NOT_IMPLEMENTED})")
-    score.set_defaults(handler=_unimplemented)
+    score = sub.add_parser("score", help="Label frustration evidence on ingested turns")
+    score.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose .spindle/spindle.db is read and updated.",
+    )
+    score.set_defaults(handler=_score)
 
     report = sub.add_parser("report", help=f"Write a report ({_NOT_IMPLEMENTED})")
     report.add_argument("--format", choices=("md", "html"), default="md")
@@ -90,6 +97,11 @@ def _ingest(args: argparse.Namespace) -> int:
     home = args.home if args.home is not None else Path.home()
     agents = args.agent if args.agent else None
     return run_ingest(home, agents=agents, since=args.since)
+
+
+def _score(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    return run_score(home)
 
 
 def _doctor(args: argparse.Namespace) -> int:

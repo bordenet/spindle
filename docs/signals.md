@@ -68,6 +68,22 @@ above.
 Deterministic checks first. An optional model, off by default, is only
 for turns the checks cannot classify. M0 has neither.
 
+## Corrective turn heuristic (M2)
+
+A **corrective turn** is a human turn that redirects after the agent has
+already acted. Spindle labels one when all of the following hold:
+
+1. The turn role is `human`.
+2. The immediately previous turn in the same session is `assistant` or `tool`
+   (not another human message).
+3. The text matches at least one **redirect** signal: an explicit correction
+   prefix (`no.`, `not that`, `wrong`, …), a `[hard-profanity]` or
+   `[mid-profanity]` placeholder, an ALL-CAPS instruction, a repeated
+   instruction, or an abandon phrase (`forget it`, `i will do this myself`).
+
+`[weak-profanity]` alone does not satisfy (3). Tool-error rows are never
+labeled as user frustration; they may feed behavioral evidence only.
+
 ## What an external "friction" score is not
 
 deja-vu's `friction` command, on the synthetic home, reported a tool-error

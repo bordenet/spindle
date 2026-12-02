@@ -32,10 +32,16 @@ excerpts are in `docs/adr/evidence/2026-12-02-tool-runs.md`. Those tools were
 not pointed at `/home/ubuntu`. CI runs the same checks plus gitleaks over full
 history.
 
+## M2 (score) — in review
+
+- `spindle score --home` labels explicit, behavioral, outcome, and corrective
+  evidence on ingested turns into `score_findings`.
+- Deterministic checks only; see `docs/signals.md`.
+
 ## Left for later milestones
 
-- Task segmentation, frustration scoring, attribution, clustering, proposals,
-  reports, measurement, launchd.
+- Task segmentation, attribution, clustering, proposals, reports, measurement,
+  launchd.
 - Amp local thread parser (format not stabilized in docs).
 - Cursor IDE `state.vscdb` composer bubbles (CLI transcripts ingest today).
 - No path in `docs/agents/` has been checked on the owner's Mac with live
