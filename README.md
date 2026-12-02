@@ -4,6 +4,20 @@ Your coding agent forgets. A new session starts cold, repeats yesterday's bad ed
 
 You stay in control. Proposals are diffs you accept or reject. Spindle never writes into your agent stores.
 
+This is not another `CLAUDE.md`. Instruction files, `AGENTS.md`, and skills
+are in-band guardrails for the *next* turn. They grow, get split into
+skills, and still cannot see the same failure across yesterday's sessions or
+across Claude Code, Codex, Cursor, and Grok Build. Vendor "memories" help
+inside one product. Spindle is the out-of-band curator: review the day's
+transcripts, isolate recurring problems, and propose catalog updates so a
+fix learned on one agent can roll to the others after you accept it.
+
+If you run a frontier orchestrator that dispatches cheaper child workers,
+the expensive model should not keep relearning the same repair. Spindle is
+meant to catch that pattern offline and propose memory or skill changes for
+the fleet. Longer argument:
+[Why not just `CLAUDE.md`?](docs/why-not-claude-md.md).
+
 The name comes from [sleep spindles](https://en.wikipedia.org/wiki/Sleep_spindle): short bursts of brain activity during sleep that help lock in the day's experiences, especially the emotionally charged ones. Frustration in a session is the signal that something is worth learning from.
 
 Spindle is inspired by Lamis Mukta (Anthropic),
@@ -133,10 +147,12 @@ shipped.
 | `src/spindle/propose/` | Proposal artifacts from score findings |
 | `src/spindle/redact/` | Redaction before persist |
 | `src/spindle/cli.py` | CLI entry points |
+| `docs/why-not-claude-md.md` | How spindle relates to `CLAUDE.md`, skills, and memories |
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |
 | `docs/agents/` | Session, memory, and skill paths per agent |
 | `docs/signals.md` | How frustration evidence is allowed to be counted |
-| `docs/m0-status.md` | Milestone checklist |
+| `docs/milestones/` | M1–M3 acceptance packets |
+| `docs/m0-status.md` | Early milestone checklist |
 
 ## Development
 
