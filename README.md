@@ -1,59 +1,48 @@
 # spindle
 
-Offline consolidation for AI coding-agent memory.
+Your coding agent forgets. A new session starts cold, repeats yesterday's bad edit, and you type the same correction again. Spindle is the offline pass that reads those sessions later, finds the frustration, and proposes changes to memories and skills so the next run gets it right the first time.
 
-Named for sleep spindles: bursts of brain activity during sleep linked to
-consolidating the day's experiences, preferentially the emotionally
-significant ones. Frustration in a session is the signal that something is
-worth learning from.
+You stay in control. Proposals are diffs you accept or reject. Spindle never writes into your agent stores.
 
-## Status
+The name comes from sleep spindles: short bursts of brain activity during sleep that help lock in the day's experiences, especially the emotionally charged ones. Frustration in a session is the signal that something is worth learning from.
 
-**Milestone M0 (scaffold).** Shipped and tested today:
+The idea comes from Lamis Mukta (Anthropic),
+[Learning While You Sleep: Beyond Memory to Dreaming](https://www.youtube.com/watch?v=tTcxVv8HHNw)
+at AI Native DevCon London 2026. Memory written inside a single session cannot
+see patterns across sessions. As Mukta put it: "when you get frustrated that
+your agent keeps making the same mistake over sessions, it just doesn't
+understand how frustrating that is, because it has a new context window in
+each of those."
 
-- A Python package and `spindle` CLI
-- `spindle doctor`: read-only check of whether local agent store paths exist
+## What works today (M0)
+
+M0 is the scaffold. You can install the CLI and run `spindle doctor`. Nothing
+here reads your sessions or changes memory files yet.
+
+Shipped:
+
+- Python package and `spindle` CLI
+- `spindle doctor`: read-only check that local agent store paths exist
 - Docs for agent store layouts, signal rules, and the ingestion ADR
 - CI: ruff, mypy `--strict` on `src`, pytest, gitleaks over full history
 
-**Not implemented.** Ingestion, redaction, task segmentation, frustration
-scoring, attribution, proposals, reports, and one-shot measurement. Those
-commands exit non-zero and print `not implemented in M0`.
+Not built yet. These commands exit non-zero and print `not implemented in M0`:
 
-Nothing in this repository claims to read your sessions or change your
-memory files yet.
-
-## Direction
+- Ingestion, redaction, task segmentation
+- Frustration scoring, attribution, proposals, reports
+- One-shot measurement
 
 After M0, spindle will review local transcripts from Claude Code, Codex,
-Cursor, and Grok Build (Amp later), look for tasks that did not succeed on
-the first try, and propose reviewable diffs to memories, rules, and skills.
-A person accepts or rejects those proposals. Nothing is written in place.
+Cursor, and Grok Build (Amp later), look for tasks that failed on the first
+try, and propose reviewable diffs to memories, rules, and skills.
 
-The idea follows Lamis Mukta, "Learning While You Sleep: Beyond Memory to
-Dreaming", AI Native DevCon London 2026
-(<https://x.com/AmitSha77280075/status/2127273922739773636>). An agent that
-only writes memory inside a session cannot see patterns across sessions, so
-a separate offline pass has to review transcripts and propose changes. As
-Mukta put it: "when you get frustrated that your agent keeps making the same
-mistake over sessions, it just doesn't understand how frustrating that is,
-because it has a new context window in each of those."
+## One-shot rate
 
-### One-shot rate
-
-The north star, once measurement exists, is the **one-shot rate**: the share
-of tasks completed with zero corrective user turns. A corrective turn is a
-later human turn that tells the agent the previous attempt was wrong,
-incomplete, or off-target. The rate is reported per agent, per repo, over
-time. Spindle does not compute it yet. No number in this repository is a
-measured one-shot rate.
-
-### Non-goals (v0)
-
-- No runtime memory server, MCP server, or in-session hooks
-- No cloud service, account, or telemetry
-- No auto-applying changes to memory or skill files
-- No vendor-only feature that cannot work across supported agents
+The success metric, once measurement exists, is the one-shot rate: the share
+of tasks finished with zero corrective user turns. A corrective turn is a
+later human turn that says the previous attempt was wrong, incomplete, or
+off-target. Report it per agent, per repo, over time. Spindle does not
+compute it yet. No number in this repository is a measured one-shot rate.
 
 ## Quickstart
 
@@ -78,12 +67,11 @@ shipped.
 
 ## Privacy
 
-- Agent stores are read-only by design. Spindle must not write into
-  `~/.claude`, `~/.codex`, Cursor's `state.vscdb`, `~/.grok`, or Amp's
-  thread directory.
+- Agent stores are read-only. Spindle must not write into `~/.claude`,
+  `~/.codex`, Cursor's `state.vscdb`, `~/.grok`, or Amp's thread directory.
 - The Python package makes no network calls. No telemetry, no account, no
   cloud service.
-- Redaction of secrets before any analysis is part of the design and is not
+- Redaction of secrets before analysis is part of the design and is not
   implemented yet. There will be no switch that turns it off silently.
 - Proposals, when they exist, are diffs a person applies. Nothing is written
   into a memory file in place.
@@ -91,6 +79,13 @@ shipped.
   `.spindle/`, and `fixtures/real/`. CI runs gitleaks over the full git
   history. Fixtures in this repo are synthetic only, with paths under
   `/Users/example`.
+
+## Out of scope for v0
+
+- No runtime memory server, MCP server, or in-session hooks
+- No cloud service, account, or telemetry
+- No auto-applying changes to memory or skill files
+- No vendor-only feature that cannot work across supported agents
 
 ## Layout
 
