@@ -1,4 +1,4 @@
-"""Grok Build store locations. Parsing is not implemented in M0."""
+"""Grok Build store locations. updates.jsonl ingest in M1."""
 
 import os
 from pathlib import Path

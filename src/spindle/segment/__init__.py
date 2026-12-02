@@ -3,4 +3,4 @@
 
 def segment(session: object) -> list[object]:
     del session
-    raise NotImplementedError("not implemented in M0")
+    raise NotImplementedError("not implemented yet")

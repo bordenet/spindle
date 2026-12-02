@@ -18,27 +18,34 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M0)
+## What works today (M1)
 
-M0 is the scaffold. You can install the CLI and run `spindle doctor`. Nothing
-here reads your sessions or changes memory files yet.
+M1 adds ingestion. You can install the CLI, run `spindle doctor`, and run
+`spindle ingest` to read supported local session stores into
+`~/.spindle/spindle.db` (or `<home>/.spindle/spindle.db` when you pass
+`--home`). Agent stores are read-only. Secrets are redacted before anything is
+written to the spindle database.
 
 Shipped:
 
 - Python package and `spindle` CLI
 - `spindle doctor`: read-only check that local agent store paths exist
+- `spindle ingest`: native parsers for Claude Code, Codex, Grok Build, and
+  Cursor CLI agent-transcripts; Amp is reported as not implemented yet
+- SQLite schema: sessions and turns (human vs tool vs assistant)
+- Stdlib redaction before persist
 - Docs for agent store layouts, signal rules, and the ingestion ADR
 - CI: ruff, mypy `--strict` on `src`, pytest, gitleaks over full history
 
-Not built yet. These commands exit non-zero and print `not implemented in M0`:
+Not built yet. These commands exit non-zero and print `not implemented yet`:
 
-- Ingestion, redaction, task segmentation
-- Frustration scoring, attribution, proposals, reports
+- Task segmentation, frustration scoring, attribution, clustering
+- Proposals, reports, apply
 - One-shot measurement
+- `spindle run` (future nightly pipeline)
 
-After M0, spindle will review local transcripts from Claude Code, Codex,
-Cursor, and Grok Build (Amp later), look for tasks that failed on the first
-try, and propose reviewable diffs to memories, rules, and skills.
+Next steps after ingestion: segment tasks, score frustration, propose memory
+diffs, and measure one-shot rate over time.
 
 ## One-shot rate
 
@@ -57,13 +64,18 @@ git clone https://github.com/bordenet/spindle.git
 cd spindle
 uv sync --group dev
 uv run spindle doctor
-uv run spindle ingest    # exits 1: not implemented in M0
+uv run spindle ingest
 ```
 
 `spindle doctor` checks whether the usual Claude Code, Codex, Cursor, Grok
 Build, and Amp store paths exist under your home directory. It does not open
-session files and it does not create `~/.spindle`. Pass `--home` to point it
-at another home directory (useful for tests).
+session files. Pass `--home` to point it at another home directory (useful for
+tests).
+
+`spindle ingest` reads those stores and writes `~/.spindle/spindle.db`. Pass
+`--agent` to limit agents (repeatable). Pass `--home` when testing against a
+synthetic home. Re-running ingest for the same session id replaces turns in
+place (idempotent).
 
 `spindle run` is the command a nightly job would call later (ingest, score,
 propose, report). It is not implemented. No launchd plist is installed or
@@ -75,8 +87,7 @@ shipped.
   `~/.codex`, Cursor's `state.vscdb`, `~/.grok`, or Amp's thread directory.
 - The Python package makes no network calls. No telemetry, no account, no
   cloud service.
-- Redaction of secrets before analysis is part of the design and is not
-  implemented yet. There will be no switch that turns it off silently.
+- Redaction runs before persistence. There is no switch that turns it off.
 - Proposals, when they exist, are diffs a person applies. Nothing is written
   into a memory file in place.
 - Do not commit transcripts. `.gitignore` blocks `*.jsonl`, `*.vscdb`,
@@ -93,9 +104,11 @@ shipped.
 
 ## Layout
 
-| Path | What it is in M0 |
+| Path | What it is |
 | --- | --- |
-| `src/spindle/adapters/` | `Adapter` protocol and per-agent path stubs |
+| `src/spindle/adapters/` | `Adapter` protocol, store paths, and ingest parsers |
+| `src/spindle/schema/` | SQLite schema for ingested sessions |
+| `src/spindle/redact/` | Redaction before persist |
 | `src/spindle/cli.py` | CLI entry points |
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |
 | `docs/agents/` | Session, memory, and skill paths per agent |

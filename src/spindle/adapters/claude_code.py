@@ -1,4 +1,4 @@
-"""Claude Code store locations. Parsing is not implemented in M0."""
+"""Claude Code store locations and JSONL ingest (see adapters.parse)."""
 
 import os
 from pathlib import Path

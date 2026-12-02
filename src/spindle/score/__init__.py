@@ -3,4 +3,4 @@
 
 def score(task: object) -> object:
     del task
-    raise NotImplementedError("not implemented in M0")
+    raise NotImplementedError("not implemented yet")

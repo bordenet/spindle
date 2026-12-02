@@ -1,4 +1,4 @@
-"""Cursor IDE and CLI store locations. Parsing is not implemented in M0."""
+"""Cursor IDE and CLI store locations. CLI transcripts ingest in M1."""
 
 import os
 import sys

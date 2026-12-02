@@ -1,23 +1,28 @@
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from spindle.cli import main
 
-_STUBS = ("ingest", "score", "report", "propose", "measure", "run")
+_STUBS = ("score", "report", "propose", "measure", "run", "show", "apply")
 
 
 def test_stub_commands_return_not_implemented(capsys: pytest.CaptureFixture[str]) -> None:
-    for command in (*_STUBS, "show", "apply"):
+    for command in _STUBS:
         argv = [command, "synthetic-id"] if command in {"show", "apply"} else [command]
         assert main(argv) == 1
         err = capsys.readouterr().err
-        assert "not implemented in M0" in err
+        assert "not implemented yet" in err
 
 
-def test_ingest_accepts_agent_and_since_then_refuses() -> None:
-    assert main(["ingest", "--agent", "claude-code", "--since", "2026-01-01"]) == 1
+def test_ingest_accepts_agent_and_since(tmp_path: Path) -> None:
+    from synthetic_home import materialize_codex
+
+    materialize_codex(tmp_path)
+    argv = ["ingest", "--home", str(tmp_path), "--agent", "codex", "--since", "2026-01-01"]
+    assert main(argv) == 0
 
 
 def test_unknown_agent_is_rejected() -> None:
@@ -46,4 +51,4 @@ def test_module_entrypoint_matches_the_library() -> None:
         text=True,
     )
     assert result.returncode == 1
-    assert "not implemented in M0" in result.stderr
+    assert "not implemented yet" in result.stderr

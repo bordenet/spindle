@@ -1,7 +1,7 @@
 # M1: Ingest
 
 **Correlation:** `spindle-m1-ingest`
-**Status:** ready for implementer
+**Status:** implemented (see `cursor/m1-ingest-3e8b`)
 **Depends on:** M0 on `main`
 
 ## Goal
