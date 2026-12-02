@@ -1,0 +1,6 @@
+# Extends the gitleaks default ruleset. No path is allowlisted.
+# Synthetic fixtures must not contain strings that match credential rules.
+title = "spindle"
+
+[extend]
+useDefault = true

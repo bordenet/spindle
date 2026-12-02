@@ -1,0 +1,8 @@
+# Local secret scan. CI runs the same gitleaks release over full history.
+# Rev is the v8.30.1 tag commit (lightweight tag, 2026-03-21).
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e
+    hooks:
+      - id: gitleaks
+        args: ["--config", ".gitleaks.toml"]
