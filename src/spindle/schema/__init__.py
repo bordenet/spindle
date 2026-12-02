@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -33,7 +33,65 @@ CREATE TABLE IF NOT EXISTS turns (
     FOREIGN KEY (agent, session_id) REFERENCES sessions (agent, session_id)
         ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS score_findings (
+    finding_id TEXT PRIMARY KEY,
+    agent TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    turn_id TEXT NOT NULL,
+    signal_class TEXT NOT NULL,
+    signal_kind TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (
+        category IN ('explicit', 'behavioral', 'outcome', 'corrective')
+    ),
+    weight INTEGER NOT NULL,
+    excerpt TEXT NOT NULL,
+    scored_at TEXT NOT NULL,
+    FOREIGN KEY (turn_id) REFERENCES turns (turn_id) ON DELETE CASCADE,
+    FOREIGN KEY (agent, session_id) REFERENCES sessions (agent, session_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_score_findings_session
+    ON score_findings (agent, session_id);
 """
+
+_MIGRATE_V1_TO_V2 = """
+CREATE TABLE IF NOT EXISTS score_findings (
+    finding_id TEXT PRIMARY KEY,
+    agent TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    turn_id TEXT NOT NULL,
+    signal_class TEXT NOT NULL,
+    signal_kind TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (
+        category IN ('explicit', 'behavioral', 'outcome', 'corrective')
+    ),
+    weight INTEGER NOT NULL,
+    excerpt TEXT NOT NULL,
+    scored_at TEXT NOT NULL,
+    FOREIGN KEY (turn_id) REFERENCES turns (turn_id) ON DELETE CASCADE,
+    FOREIGN KEY (agent, session_id) REFERENCES sessions (agent, session_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_score_findings_session
+    ON score_findings (agent, session_id);
+"""
+
+
+def _migrate(db: sqlite3.Connection, stored: int) -> None:
+    if stored == SCHEMA_VERSION:
+        return
+    if stored == 1 and SCHEMA_VERSION == 2:
+        db.executescript(_MIGRATE_V1_TO_V2)
+        db.execute(
+            "UPDATE schema_meta SET value = ? WHERE key = 'version'",
+            (str(SCHEMA_VERSION),),
+        )
+        db.commit()
+        return
+    raise RuntimeError(f"unsupported schema version {stored}; expected {SCHEMA_VERSION}")
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
@@ -47,8 +105,8 @@ def connect(path: Path | str) -> sqlite3.Connection:
             "INSERT INTO schema_meta (key, value) VALUES ('version', ?)",
             (str(SCHEMA_VERSION),),
         )
+        db.commit()
     else:
         stored = int(row[0])
-        if stored != SCHEMA_VERSION:
-            raise RuntimeError(f"unsupported schema version {stored}; expected {SCHEMA_VERSION}")
+        _migrate(db, stored)
     return db

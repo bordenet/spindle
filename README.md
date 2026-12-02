@@ -18,10 +18,10 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M1)
+## What works today (M2)
 
-M1 adds ingestion. You can install the CLI, run `spindle doctor`, and run
-`spindle ingest` to read supported local session stores into
+M1 adds ingestion; M2 adds scoring. You can install the CLI, run
+`spindle doctor`, `spindle ingest`, and `spindle score` against
 `~/.spindle/spindle.db` (or `<home>/.spindle/spindle.db` when you pass
 `--home`). Agent stores are read-only. Secrets are redacted before anything is
 written to the spindle database.
@@ -32,28 +32,31 @@ Shipped:
 - `spindle doctor`: read-only check that local agent store paths exist
 - `spindle ingest`: native parsers for Claude Code, Codex, Grok Build, and
   Cursor CLI agent-transcripts; Amp is reported as not implemented yet
-- SQLite schema: sessions and turns (human vs tool vs assistant)
+- `spindle score`: deterministic frustration-signal labels on ingested human
+  and tool turns, stored in SQLite with stable ids (session + turn + class)
+- SQLite schema: sessions, turns, and `score_findings`
 - Stdlib redaction before persist
 - Docs for agent store layouts, signal rules, and the ingestion ADR
 - CI: ruff, mypy `--strict` on `src`, pytest, gitleaks over full history
 
 Not built yet. These commands exit non-zero and print `not implemented yet`:
 
-- Task segmentation, frustration scoring, attribution, clustering
+- Task segmentation, attribution, clustering
 - Proposals, reports, apply
 - One-shot measurement
 - `spindle run` (future nightly pipeline)
 
-Next steps after ingestion: segment tasks, score frustration, propose memory
-diffs, and measure one-shot rate over time.
+Next steps after scoring: segment tasks, propose memory diffs, and measure
+one-shot rate over time.
 
 ## One-shot rate
 
 The success metric, once measurement exists, is the one-shot rate: the share
 of tasks finished with zero corrective user turns. A corrective turn is a
 later human turn that says the previous attempt was wrong, incomplete, or
-off-target. Report it per agent, per repo, over time. Spindle does not
-compute it yet. No number in this repository is a measured one-shot rate.
+off-target. Report it per agent, per repo, over time. Spindle labels a first-cut
+corrective turn in M2 (see `docs/signals.md`). It does not yet report a
+measured one-shot rate. No number in this repository is a measured one-shot rate.
 
 ## Quickstart
 
@@ -65,6 +68,7 @@ cd spindle
 uv sync --group dev
 uv run spindle doctor
 uv run spindle ingest
+uv run spindle score
 ```
 
 `spindle doctor` checks whether the usual Claude Code, Codex, Cursor, Grok
@@ -76,6 +80,11 @@ tests).
 `--agent` to limit agents (repeatable). Pass `--home` when testing against a
 synthetic home. Re-running ingest for the same session id replaces turns in
 place (idempotent).
+
+`spindle score` reads the spindle database under `--home` (default: your home),
+labels explicit, behavioral, outcome, and corrective evidence on ingested turns,
+and writes `score_findings`. Re-running score replaces findings for the whole
+database (idempotent).
 
 `spindle run` is the command a nightly job would call later (ingest, score,
 propose, report). It is not implemented. No launchd plist is installed or
@@ -107,7 +116,8 @@ shipped.
 | Path | What it is |
 | --- | --- |
 | `src/spindle/adapters/` | `Adapter` protocol, store paths, and ingest parsers |
-| `src/spindle/schema/` | SQLite schema for ingested sessions |
+| `src/spindle/schema/` | SQLite schema for ingested sessions and score findings |
+| `src/spindle/score/` | Frustration signal detection and persist |
 | `src/spindle/redact/` | Redaction before persist |
 | `src/spindle/cli.py` | CLI entry points |
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |

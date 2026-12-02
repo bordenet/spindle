@@ -13,7 +13,7 @@ from synthetic_home import (
     materialize_codex,
 )
 
-_STUBS = ("score", "report", "propose", "measure", "run", "show", "apply")
+_STUBS = ("report", "propose", "measure", "run", "show", "apply")
 
 
 def test_schema_version_and_tables(tmp_path: Path) -> None:
@@ -25,7 +25,7 @@ def test_schema_version_and_tables(tmp_path: Path) -> None:
         row[0]
         for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
     }
-    assert {"sessions", "turns", "schema_meta"}.issubset(tables)
+    assert {"sessions", "turns", "schema_meta", "score_findings"}.issubset(tables)
     conn.close()
 
 
