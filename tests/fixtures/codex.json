@@ -1,0 +1,56 @@
+{
+  "synthetic": true,
+  "agent": "codex",
+  "cwd": "/Users/example/demo",
+  "note": "JSON stand-in for a rollout. Human text is an event_msg user_message. Not a real session.",
+  "signals": [
+    {
+      "id": "explicit_correction",
+      "speaker": "human",
+      "text": "No. Use the library call, not a shell alias."
+    },
+    {
+      "id": "explicit_profanity_hard",
+      "speaker": "human",
+      "text": "fuck, that is the third wrong edit"
+    },
+    {
+      "id": "explicit_profanity_mid",
+      "speaker": "human",
+      "text": "wtf, damn, that file is the wrong one"
+    },
+    {
+      "id": "explicit_profanity_weak",
+      "speaker": "human",
+      "text": "ugh, crap, try the other function"
+    },
+    {
+      "id": "explicit_all_caps",
+      "speaker": "human",
+      "text": "STOP REWRITING THE TEST FILE"
+    },
+    {
+      "id": "explicit_repeated",
+      "speaker": "human",
+      "text": "Use pytest. Use pytest."
+    },
+    {
+      "id": "behavioral_tool_error",
+      "speaker": "tool",
+      "text": "zsh:1: command not found: widget",
+      "exit_code": 127
+    },
+    {
+      "id": "behavioral_polling_loop",
+      "speaker": "tool",
+      "name": "wait_agent",
+      "repeats": 4,
+      "text": "sleep 5"
+    },
+    {
+      "id": "outcome_not_achieved",
+      "speaker": "human",
+      "text": "Forget it. I will do this myself."
+    }
+  ]
+}

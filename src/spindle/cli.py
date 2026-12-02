@@ -1,0 +1,85 @@
+"""spindle command line. Pipeline commands are stubs in M0."""
+
+import argparse
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import cast
+
+from spindle import __version__
+from spindle.doctor import render as render_doctor
+
+_NOT_IMPLEMENTED = "not implemented in M0"
+_AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _parser()
+    args = parser.parse_args(argv)
+    handler = getattr(args, "handler", None)
+    if handler is None:
+        parser.print_help(sys.stderr)
+        return 2
+    func = cast(Callable[[argparse.Namespace], int], handler)
+    return func(args)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="spindle",
+        description="Offline consolidation for AI coding-agent memory.",
+    )
+    parser.add_argument("--version", action="version", version=f"spindle {__version__}")
+    sub = parser.add_subparsers(dest="command")
+
+    ingest = sub.add_parser("ingest", help="Read local session stores (not implemented in M0)")
+    ingest.add_argument("--agent", action="append", default=[], choices=_AGENTS)
+    ingest.add_argument("--since", default=None)
+    ingest.set_defaults(handler=_unimplemented)
+
+    score = sub.add_parser("score", help="Score tasks (not implemented in M0)")
+    score.set_defaults(handler=_unimplemented)
+
+    report = sub.add_parser("report", help="Write a report (not implemented in M0)")
+    report.add_argument("--format", choices=("md", "html"), default="md")
+    report.set_defaults(handler=_unimplemented)
+
+    propose = sub.add_parser("propose", help="Propose memory diffs (not implemented in M0)")
+    propose.add_argument("--min-evidence", type=int, default=2)
+    propose.set_defaults(handler=_unimplemented)
+
+    show = sub.add_parser("show", help="Show one finding (not implemented in M0)")
+    show.add_argument("id")
+    show.set_defaults(handler=_unimplemented)
+
+    apply = sub.add_parser("apply", help="Apply one proposal (not implemented in M0)")
+    apply.add_argument("id")
+    apply.set_defaults(handler=_unimplemented)
+
+    measure = sub.add_parser("measure", help="Compare one-shot rate (not implemented in M0)")
+    measure.set_defaults(handler=_unimplemented)
+
+    doctor = sub.add_parser("doctor", help="Check which agent store paths exist")
+    doctor.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory to scan. Defaults to the current user's home.",
+    )
+    doctor.set_defaults(handler=_doctor)
+
+    run = sub.add_parser("run", help="ingest, score, propose, and report (not implemented in M0)")
+    run.set_defaults(handler=_unimplemented)
+    return parser
+
+
+def _unimplemented(args: argparse.Namespace) -> int:
+    del args
+    print(f"spindle: {_NOT_IMPLEMENTED}", file=sys.stderr)
+    return 1
+
+
+def _doctor(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    sys.stdout.write(render_doctor(home))
+    return 0
