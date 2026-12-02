@@ -9,13 +9,17 @@ from spindle.redact import redact
 from spindle.report import render
 from spindle.schema import SCHEMA_VERSION, connect
 from spindle.score import score
-from spindle.segment import segment
 
 
 def test_schema_connects_in_memory() -> None:
-    assert SCHEMA_VERSION == 3
+    assert SCHEMA_VERSION == 4
     conn = connect(":memory:")
     assert isinstance(conn, sqlite3.Connection)
+    tables = {
+        row[0]
+        for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+    }
+    assert {"tasks", "tool_outcomes", "score_findings"}.issubset(tables)
     conn.close()
 
 
@@ -26,7 +30,6 @@ def test_redact_works() -> None:
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: segment(object()),
         lambda: score(object()),
         lambda: attribute(object()),
         lambda: cluster([]),

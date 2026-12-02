@@ -41,8 +41,9 @@ packet when the queue is successive.
 <!-- COS:project:start -->
 ## Project queue
 
-Feature expansion is on hold pending the
+Further feature expansion is on hold pending the
 [product validation checks](../m0-status.md#product-validation).
+M10 is an operator-waived exception for dual-Mac runtime.
 
 Milestones run successively. Do not start Mn+1 until Mn is merged to `main`
 and QA has a PASS table for that milestone's acceptance criteria.
@@ -58,12 +59,11 @@ and QA has a PASS table for that milestone's acceptance criteria.
 | M7 | Cursor IDE `state.vscdb` composer ingest (CLI transcripts already ship) | **done** on `main` (`#28`) |
 | M8 | `spindle show` prints one finding (+ turn context) from SQLite | **done** on `main` (`#31`) |
 | M9 | `spindle measure` reports session one-shot rate (per agent, repo, day) | **done** on `main` (`#34`) |
-| M10 | Task segmentation; `measure` uses task one-shot rate | **open** (packet) |
+| M10 | Task segmentation; `measure` uses task one-shot rate | **impl** (pending QA + Local proof) |
 
 Packet definitions live in `docs/milestones/`. Do not reopen sealed milestones
-without a fresh acceptance change. M10 packet open: task segmentation +
-task-unit measure (clean break). README must stay honest to the highest
-merged milestone until the implementation lands.
+without a fresh acceptance change. M10 implementation lands only after QA
+PASS + Local Mac proof + merge. README tracks the highest merged milestone.
 
 ### Spindle placement
 

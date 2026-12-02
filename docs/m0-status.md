@@ -1,12 +1,13 @@
 # Project status
 
-The repository is **public**. M0 through M9 are on `main`. M10 packet is open.
+The repository is **public**. M0 through M9 are on `main`. M10 implementation
+is landing under an operator waiver of the feature-expansion hold.
 
 ## Product validation
 
-**Hold feature expansion.** The first offline pilot did not answer whether
-Spindle saves reviewer time or whether a proposed instruction prevents a repeat
-correction.
+**Hold further feature expansion** (M10 waived by operator for dual-Mac
+runtime). The first offline pilot did not answer whether Spindle saves
+reviewer time or whether a proposed instruction prevents a repeat correction.
 
 - A small sample of local Claude Code and Codex sessions yielded no verified
   repeat correction. The timing measured local model inference. Human review
@@ -16,7 +17,7 @@ correction.
 - A separate exact-match experiment removed a tool-error proposal. Whether it
   removed noise or useful evidence remains unknown.
 
-Resume feature expansion when both checks pass:
+Resume further feature expansion when both checks pass:
 
 1. Starting with a known repeat correction, independently label comparable
    session sets. A human reviewer using Spindle finds the verified recurrence
@@ -26,11 +27,13 @@ Resume feature expansion when both checks pass:
    conditions. The instruction reduces repeat corrections and preserves
    independently verified task completion.
 
-## M10 (segment) — open (packet)
+## M10 (segment) — implementation (pending merge closeout)
 
+- `spindle segment` writes `tasks` (schema v4); `measure` uses task one-shot rates.
+- `spindle run` is ingest → score → segment → propose → report.
 - Acceptance packet: `docs/milestones/m10-segment.md`.
-- Sealed: clean-break task-unit measure after `spindle segment`.
-- Implementation and Local Mac proof are later PRs.
+- Operator waived the feature-expansion hold for this milestone only.
+- CoS marks **done** after merge + Local Mac proof already collected.
 
 ## M9 (measure) — done on `main`
 
@@ -38,7 +41,7 @@ Resume feature expansion when both checks pass:
   findings (read-only). One task = one ingested session.
 - Merged `#34` after CI PASS on `c4ff8a8` and Local Mac proof.
 - No measured rate from a real home is stored in this repository.
-- Task segmentation, attribution, and clustering stay deferred.
+- Attribution and clustering stay deferred (task segmentation is M10).
 - Acceptance packet: `docs/milestones/m9-measure.md`.
 
 ## M8 (show) — done on `main`

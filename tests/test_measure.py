@@ -8,6 +8,7 @@ from spindle.ingest import spindle_db_path
 from spindle.measure.run import run_measure
 from spindle.schema import connect
 from spindle.score.run import run_score
+from spindle.segment.run import run_segment
 
 
 def _counts(home: Path) -> tuple[int, int, int]:
@@ -20,34 +21,17 @@ def _counts(home: Path) -> tuple[int, int, int]:
 
 
 def _seed_scored_home(home: Path) -> None:
-    """Three sessions. Score, not hand-inserted corrective rows, decides one-shot."""
+    """Three sessions. Score decides corrective; segment yields one task each."""
     db_path = spindle_db_path(home)
     db_path.parent.mkdir(parents=True)
     conn = connect(db_path)
-    rows = (
-        (
-            "claude-code",
-            "s3",
-            "/Users/example/repo-b",
-            "2026-01-02T12:00:00Z",
-            "Thanks, that works.",
-        ),
-        (
-            "codex",
-            "s1",
-            "/Users/example/repo-a",
-            "2026-01-01T00:00:00Z",
-            "Thanks, that works.",
-        ),
-        (
-            "codex",
-            "s2",
-            "/Users/example/repo-a",
-            "2026-01-02T00:00:00Z",
-            "No. That edit is wrong.",
-        ),
+    # One-shot sessions stop after the assistant so a trailing non-corrective
+    # human turn does not open a second task under the sealed cut rule.
+    one_shot = (
+        ("claude-code", "s3", "/Users/example/repo-b", "2026-01-02T12:00:00Z"),
+        ("codex", "s1", "/Users/example/repo-a", "2026-01-01T00:00:00Z"),
     )
-    for agent, session_id, cwd, updated_at, human in rows:
+    for agent, session_id, cwd, updated_at in one_shot:
         conn.execute(
             """
             INSERT INTO sessions (agent, session_id, cwd, source_path, updated_at)
@@ -60,21 +44,41 @@ def _seed_scored_home(home: Path) -> None:
             INSERT INTO turns (agent, session_id, turn_id, seq, role, body)
             VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (agent, session_id, f"{agent}:{session_id}:0", 0, "assistant", "I edited the file."),
+            (agent, session_id, f"{agent}:{session_id}:0", 0, "human", "Please edit the file."),
         )
         conn.execute(
             """
             INSERT INTO turns (agent, session_id, turn_id, seq, role, body)
             VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (agent, session_id, f"{agent}:{session_id}:1", 1, "human", human),
+            (agent, session_id, f"{agent}:{session_id}:1", 1, "assistant", "I edited the file."),
+        )
+    conn.execute(
+        """
+        INSERT INTO sessions (agent, session_id, cwd, source_path, updated_at)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        ("codex", "s2", "/Users/example/repo-a", "/synthetic/s2", "2026-01-02T00:00:00Z"),
+    )
+    for seq, role, body in (
+        (0, "human", "Please edit the file."),
+        (1, "assistant", "I edited the file."),
+        (2, "human", "No. That edit is wrong."),
+    ):
+        conn.execute(
+            """
+            INSERT INTO turns (agent, session_id, turn_id, seq, role, body)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            ("codex", "s2", f"codex:s2:{seq}", seq, role, body),
         )
     conn.commit()
     conn.close()
     assert run_score(home) == 0
+    assert run_segment(home) == 0
 
 
-def test_measure_rates_after_score(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_measure_rates_after_segment(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _seed_scored_home(tmp_path)
     capsys.readouterr()
     before = _counts(tmp_path)
@@ -83,7 +87,8 @@ def test_measure_rates_after_score(tmp_path: Path, capsys: pytest.CaptureFixture
     assert main(["measure", "--home", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     assert out.splitlines() == [
-        "one_shot_rate: session = one ingested session; corrective = signal_kind corrective_turn",
+        "one_shot_rate: task = segmented task within a session; "
+        "corrective = signal_kind corrective_turn",
         "overall: 2/3 (0.667)",
         "agent: claude-code: 1/1 (1.000)",
         "agent: codex: 1/2 (0.500)",
@@ -124,18 +129,19 @@ def test_measure_undated_excluded_from_windows(
     conn.execute(
         """
         INSERT INTO turns (agent, session_id, turn_id, seq, role, body)
-        VALUES ('codex', 's4', 'codex:s4:0', 0, 'assistant', 'done')
+        VALUES ('codex', 's4', 'codex:s4:0', 0, 'human', 'Please edit the file.')
         """
     )
     conn.execute(
         """
         INSERT INTO turns (agent, session_id, turn_id, seq, role, body)
-        VALUES ('codex', 's4', 'codex:s4:1', 1, 'human', 'Thanks, that works.')
+        VALUES ('codex', 's4', 'codex:s4:1', 1, 'assistant', 'done')
         """
     )
     conn.commit()
     conn.close()
     assert run_score(tmp_path) == 0
+    assert run_segment(tmp_path) == 0
 
     assert main(["measure", "--home", str(tmp_path), "--since", "2026-01-02"]) == 0
     out = capsys.readouterr().out
@@ -149,13 +155,13 @@ def test_measure_undated_excluded_from_windows(
     assert "overall: 1/2 (0.500)" in window_after
 
 
-def test_measure_empty_sessions(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_measure_empty_tasks(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     db_path = spindle_db_path(tmp_path)
     db_path.parent.mkdir(parents=True)
     connect(db_path).close()
     assert main(["measure", "--home", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "overall: n/a (0 sessions)" in out
+    assert "overall: n/a (0 tasks)" in out
     assert "1.000" not in out
     assert "0.000" not in out
 

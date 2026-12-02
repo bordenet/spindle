@@ -14,6 +14,7 @@ from spindle.propose.run import run_propose
 from spindle.report.run import run_report
 from spindle.run.run import run_pipeline
 from spindle.score.run import run_score
+from spindle.segment.run import run_segment
 from spindle.show.run import run_show
 
 _AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp", "augment")
@@ -100,7 +101,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     apply.set_defaults(handler=_apply_dry_run)
 
-    measure = sub.add_parser("measure", help="Print session one-shot rate from scored findings")
+    measure = sub.add_parser("measure", help="Print task one-shot rate from segmented tasks")
     measure.add_argument(
         "--since",
         default=None,
@@ -114,6 +115,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     measure.set_defaults(handler=_measure)
 
+    segment = sub.add_parser("segment", help="Split scored sessions into tasks")
+    segment.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose .spindle/spindle.db is read and updated.",
+    )
+    segment.set_defaults(handler=_segment)
+
     doctor = sub.add_parser("doctor", help="Check which agent store paths exist")
     doctor.add_argument(
         "--home",
@@ -125,7 +135,7 @@ def _parser() -> argparse.ArgumentParser:
 
     run = sub.add_parser(
         "run",
-        help="Ingest, score, propose, and report for one home",
+        help="Ingest, score, segment, propose, and report for one home",
     )
     run.add_argument("--agent", action="append", default=[], choices=_AGENTS)
     run.add_argument("--since", default=None)
@@ -180,6 +190,11 @@ def _measure(args: argparse.Namespace) -> int:
     home = args.home if args.home is not None else Path.home()
     since = args.since if isinstance(args.since, str) else None
     return run_measure(home, since=since)
+
+
+def _segment(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    return run_segment(home)
 
 
 def _doctor(args: argparse.Namespace) -> int:
