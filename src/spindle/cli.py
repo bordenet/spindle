@@ -9,13 +9,13 @@ from typing import cast
 from spindle import __version__
 from spindle.doctor import render as render_doctor
 from spindle.ingest import run_ingest
+from spindle.measure.run import run_measure
 from spindle.propose.run import run_propose
 from spindle.report.run import run_report
 from spindle.run.run import run_pipeline
 from spindle.score.run import run_score
 from spindle.show.run import run_show
 
-_NOT_IMPLEMENTED = "not implemented yet"
 _AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp")
 
 
@@ -100,8 +100,19 @@ def _parser() -> argparse.ArgumentParser:
     )
     apply.set_defaults(handler=_apply_dry_run)
 
-    measure = sub.add_parser("measure", help=f"Compare one-shot rate ({_NOT_IMPLEMENTED})")
-    measure.set_defaults(handler=_unimplemented)
+    measure = sub.add_parser("measure", help="Print session one-shot rate from scored findings")
+    measure.add_argument(
+        "--since",
+        default=None,
+        help="Compare rates before and on or after YYYY-MM-DD.",
+    )
+    measure.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose .spindle/spindle.db is read.",
+    )
+    measure.set_defaults(handler=_measure)
 
     doctor = sub.add_parser("doctor", help="Check which agent store paths exist")
     doctor.add_argument(
@@ -127,12 +138,6 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.set_defaults(handler=_run)
     return parser
-
-
-def _unimplemented(args: argparse.Namespace) -> int:
-    del args
-    print(f"spindle: {_NOT_IMPLEMENTED}", file=sys.stderr)
-    return 1
 
 
 def _ingest(args: argparse.Namespace) -> int:
@@ -169,6 +174,12 @@ def _apply_dry_run(args: argparse.Namespace) -> int:
 def _show(args: argparse.Namespace) -> int:
     home = args.home if args.home is not None else Path.home()
     return run_show(home, args.id)
+
+
+def _measure(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    since = args.since if isinstance(args.since, str) else None
+    return run_measure(home, since=since)
 
 
 def _doctor(args: argparse.Namespace) -> int:

@@ -14,8 +14,6 @@ from synthetic_home import (
     materialize_codex,
 )
 
-_STUBS = ("measure",)
-
 
 def test_schema_version_and_tables(tmp_path: Path) -> None:
     conn = connect(tmp_path / "t.db")
@@ -141,11 +139,3 @@ def test_amp_missing_threads_non_fatal(tmp_path: Path, capsys: pytest.CaptureFix
     assert run_ingest(tmp_path, agents=["amp"]) == 0
     err = capsys.readouterr().err
     assert "no parser" not in err
-
-
-def test_stub_commands_still_refuse(capsys: pytest.CaptureFixture[str]) -> None:
-    for command in _STUBS:
-        argv = [command, "synthetic-id"] if command == "show" else [command]
-        assert main(argv) == 1
-        err = capsys.readouterr().err
-        assert "not implemented yet" in err
