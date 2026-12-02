@@ -18,13 +18,13 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M2)
+## What works today (M3)
 
-M1 adds ingestion; M2 adds scoring. You can install the CLI, run
-`spindle doctor`, `spindle ingest`, and `spindle score` against
-`~/.spindle/spindle.db` (or `<home>/.spindle/spindle.db` when you pass
-`--home`). Agent stores are read-only. Secrets are redacted before anything is
-written to the spindle database.
+M1 adds ingestion; M2 adds scoring; M3 adds proposals. You can install the CLI,
+run `spindle doctor`, `spindle ingest`, `spindle score`, and `spindle propose`
+against `~/.spindle/` (or `<home>/.spindle/` when you pass `--home`). Agent
+stores are read-only. Secrets are redacted before anything is written to the
+spindle database.
 
 Shipped:
 
@@ -34,20 +34,22 @@ Shipped:
   Cursor CLI agent-transcripts; Amp is reported as not implemented yet
 - `spindle score`: deterministic frustration-signal labels on ingested human
   and tool turns, stored in SQLite with stable ids (session + turn + class)
+- `spindle propose`: reviewable `.md` and `.diff` artifacts under
+  `<home>/.spindle/proposals/`, grouped by recurring `signal_kind`, citing
+  `score_findings` (never writes agent memory or skill files)
 - SQLite schema: sessions, turns, and `score_findings`
 - Stdlib redaction before persist
 - Docs for agent store layouts, signal rules, and the ingestion ADR
 - CI: ruff, mypy `--strict` on `src`, pytest, gitleaks over full history
 
-Not built yet. These commands exit non-zero and print `not implemented yet`:
+Not built yet. These commands exit non-zero and print `not implemented yet`
+(except `apply`, which dry-run refuses to touch agent stores):
 
 - Task segmentation, attribution, clustering
-- Proposals, reports, apply
-- One-shot measurement
+- Reports and one-shot measurement
 - `spindle run` (future nightly pipeline)
 
-Next steps after scoring: segment tasks, propose memory diffs, and measure
-one-shot rate over time.
+Next steps: segment tasks, render reports, and measure one-shot rate over time.
 
 ## One-shot rate
 
@@ -69,6 +71,7 @@ uv sync --group dev
 uv run spindle doctor
 uv run spindle ingest
 uv run spindle score
+uv run spindle propose
 ```
 
 `spindle doctor` checks whether the usual Claude Code, Codex, Cursor, Grok
@@ -85,6 +88,15 @@ place (idempotent).
 labels explicit, behavioral, outcome, and corrective evidence on ingested turns,
 and writes `score_findings`. Re-running score replaces findings for the whole
 database (idempotent).
+
+`spindle propose` reads `score_findings`, groups by `signal_kind`, and writes
+paired `{proposal_id}.md` and `{proposal_id}.diff` files under
+`<home>/.spindle/proposals/` when a kind has at least `--min-evidence` findings
+and sessions (default 2). Re-running propose overwrites the same ids and removes
+stale files (idempotent). Nothing is applied into agent stores automatically.
+
+`spindle apply` is a dry-run placeholder only: it refuses to write into agent
+paths.
 
 `spindle run` is the command a nightly job would call later (ingest, score,
 propose, report). It is not implemented. No launchd plist is installed or
@@ -118,6 +130,7 @@ shipped.
 | `src/spindle/adapters/` | `Adapter` protocol, store paths, and ingest parsers |
 | `src/spindle/schema/` | SQLite schema for ingested sessions and score findings |
 | `src/spindle/score/` | Frustration signal detection and persist |
+| `src/spindle/propose/` | Proposal artifacts from score findings |
 | `src/spindle/redact/` | Redaction before persist |
 | `src/spindle/cli.py` | CLI entry points |
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |

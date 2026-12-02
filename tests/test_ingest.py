@@ -13,7 +13,7 @@ from synthetic_home import (
     materialize_codex,
 )
 
-_STUBS = ("report", "propose", "measure", "run", "show", "apply")
+_STUBS = ("report", "measure", "run", "show")
 
 
 def test_schema_version_and_tables(tmp_path: Path) -> None:
@@ -108,7 +108,7 @@ def test_amp_reports_skip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) ->
 
 def test_stub_commands_still_refuse(capsys: pytest.CaptureFixture[str]) -> None:
     for command in _STUBS:
-        argv = [command, "synthetic-id"] if command in {"show", "apply"} else [command]
+        argv = [command, "synthetic-id"] if command == "show" else [command]
         assert main(argv) == 1
         err = capsys.readouterr().err
         assert "not implemented yet" in err

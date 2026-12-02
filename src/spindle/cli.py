@@ -9,6 +9,7 @@ from typing import cast
 from spindle import __version__
 from spindle.doctor import render as render_doctor
 from spindle.ingest import run_ingest
+from spindle.propose.run import run_propose
 from spindle.score.run import run_score
 
 _NOT_IMPLEMENTED = "not implemented yet"
@@ -58,17 +59,31 @@ def _parser() -> argparse.ArgumentParser:
     report.add_argument("--format", choices=("md", "html"), default="md")
     report.set_defaults(handler=_unimplemented)
 
-    propose = sub.add_parser("propose", help=f"Propose memory diffs ({_NOT_IMPLEMENTED})")
+    propose = sub.add_parser(
+        "propose", help="Write reviewable proposal artifacts under ~/.spindle/proposals"
+    )
     propose.add_argument("--min-evidence", type=int, default=2)
-    propose.set_defaults(handler=_unimplemented)
+    propose.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose .spindle database and proposals directory are used.",
+    )
+    propose.set_defaults(handler=_propose)
 
     show = sub.add_parser("show", help=f"Show one finding ({_NOT_IMPLEMENTED})")
     show.add_argument("id")
     show.set_defaults(handler=_unimplemented)
 
-    apply = sub.add_parser("apply", help=f"Apply one proposal ({_NOT_IMPLEMENTED})")
+    apply = sub.add_parser("apply", help="Dry-run only: refuses to write agent stores")
     apply.add_argument("id")
-    apply.set_defaults(handler=_unimplemented)
+    apply.add_argument(
+        "--home",
+        type=Path,
+        default=None,
+        help="Home directory whose proposals directory would be read.",
+    )
+    apply.set_defaults(handler=_apply_dry_run)
 
     measure = sub.add_parser("measure", help=f"Compare one-shot rate ({_NOT_IMPLEMENTED})")
     measure.set_defaults(handler=_unimplemented)
@@ -102,6 +117,21 @@ def _ingest(args: argparse.Namespace) -> int:
 def _score(args: argparse.Namespace) -> int:
     home = args.home if args.home is not None else Path.home()
     return run_score(home)
+
+
+def _propose(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    return run_propose(home, min_evidence=args.min_evidence)
+
+
+def _apply_dry_run(args: argparse.Namespace) -> int:
+    home = args.home if args.home is not None else Path.home()
+    print(
+        f"spindle apply: dry-run only; refusing to write agent stores "
+        f"(proposal id={args.id!r}, home={home})",
+        file=sys.stderr,
+    )
+    return 1
 
 
 def _doctor(args: argparse.Namespace) -> int:
