@@ -1,4 +1,4 @@
-"""Cursor IDE and CLI store locations. CLI transcripts ingest in M1."""
+"""Cursor IDE and CLI store locations (IDE vscdb + CLI agent-transcripts)."""
 
 import os
 import sys

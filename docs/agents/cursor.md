@@ -1,7 +1,19 @@
 # Cursor
 
-Not yet observed on the owner's machine. Verify paths in M1 with
-`spindle doctor`. There is no access to that Mac from this VM.
+**M7 shipped:** spindle ingests **CLI agent-transcripts** (JSONL under
+`~/.cursor/projects/.../agent-transcripts/`) and **IDE composer sessions** from
+the global `state.vscdb` (`cursorDiskKV` keys `composerData:<id>` and
+`bubbleId:<composerId>:<bubbleId>`). Bubble `type` 1 maps to human turns, type 2
+to assistant turns; simple `toolResults` text maps to tool turns when present.
+Session ids are the transcript filename (CLI) or `composerId` (IDE).
+`source_path` for IDE sessions ends with `state.vscdb/<composerId>`.
+
+**Out of scope:** hosted-only Cursor chats with no local database rows; a full
+tool-call schema beyond text / simple `toolResults`; workspace
+`workspaceStorage/*/state.vscdb` enrichment unless added in a later milestone.
+
+Not yet observed on the owner's machine for live IDE proof. Verify paths in M1
+with `spindle doctor`. There is no access to that Mac from this VM.
 
 ## Sessions
 
@@ -27,10 +39,9 @@ exit codes.
   `~/.cursor/projects/<encoded-path>/agent-transcripts/` (`CURSOR_CONFIG_DIR`
   moves `~/.cursor`). The same file says the transcript records no tool
   results.
-- A synthetic `state.vscdb` with `composerData:comp-synthetic-1` and two
-  `bubbleId:` rows, plus one JSONL transcript, was indexed by that deja-vu
-  build as 2 cursor sessions / 4 messages. `deja doctor` on Linux reported
-  `~/.config/Cursor/User` and `~/.cursor` (1 CLI transcript, 1 IDE store).
+- A synthetic `state.vscdb` with `composerData:comp-synthetic-1` and matching
+  `bubbleId:` rows, plus one JSONL transcript, is materialized in
+  `tests/synthetic_home.materialize_cursor_vscdb` and ingested by spindle.
 - cass v0.11.0 stored one cursor conversation whose `source_path` ended in
   `state.vscdb/comp-synthetic-1`, with one user row and one agent row. It
   did not add a second conversation for the agent-transcript file.
@@ -42,9 +53,9 @@ Third-party schema notes (not Cursor documentation, not this VM's
 observation of a real database): [cursaves](https://github.com/Callum-Ward/cursaves/blob/main/docs/how-cursor-stores-chats.md),
 [convoptics](https://github.com/brenoneill/convoptics/blob/main/docs/cursor-schema.md).
 They agree on `composerData:` / `bubbleId:` and on type 1 = user, type 2 =
-assistant. Treat field lists beyond what deja-vu selected (`type`, `text`,
-`timestamp`, `workspaceProjectDir`) as unverified until M1 reads a real
-database the owner points at.
+assistant. Treat field lists beyond what spindle reads (`type`, `text`,
+`fullConversationHeadersOnly`, `workspaceProjectDir`, simple `toolResults`) as
+unverified until a real owner database is read.
 
 **Inferred.** Exit codes for Cursor IDE sessions, if they exist, are in
 the bubble payload (`toolResults` or similar), not in the agent-transcript

@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 from pathlib import Path
+
+from spindle.adapters.cursor import CursorAdapter
 
 _FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -177,6 +180,76 @@ def materialize_amp(home: Path, thread_id: str = "T-synthetic-amp-1") -> Path:
     return path
 
 
+def materialize_cursor_vscdb(home: Path, composer_id: str = "comp-synthetic-1") -> Path:
+    """Build minimal global state.vscdb with composerData and bubbleId rows."""
+    payload = _load("cursor")
+    cwd = str(payload["cwd"])
+    vscdb_path = CursorAdapter().store_roots(home)[0]
+    vscdb_path.parent.mkdir(parents=True, exist_ok=True)
+    if vscdb_path.exists():
+        vscdb_path.unlink()
+
+    headers: list[dict[str, object]] = []
+    conn = sqlite3.connect(vscdb_path)
+    conn.execute("CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)")
+    conn.execute("CREATE TABLE cursorDiskKV (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)")
+
+    bubble_index = 0
+    for signal in payload["signals"]:
+        speaker = signal["speaker"]
+        text = str(signal["text"])
+        if speaker == "human":
+            bubble_id = f"bubble-synth-{bubble_index}"
+            bubble_index += 1
+            bubble = {"type": 1, "text": text, "bubbleId": bubble_id}
+            headers.append({"bubbleId": bubble_id, "type": 1})
+            conn.execute(
+                "INSERT INTO cursorDiskKV (key, value) VALUES (?, ?)",
+                (
+                    f"bubbleId:{composer_id}:{bubble_id}",
+                    json.dumps(bubble).encode("utf-8"),
+                ),
+            )
+        elif speaker == "tool":
+            repeat = int(signal.get("repeats", 1))
+            for _rep in range(max(1, repeat)):
+                bubble_id = f"bubble-synth-{bubble_index}"
+                bubble_index += 1
+                bubble = {
+                    "type": 2,
+                    "text": "",
+                    "bubbleId": bubble_id,
+                    "toolResults": [{"text": text}],
+                }
+                headers.append({"bubbleId": bubble_id, "type": 2})
+                conn.execute(
+                    "INSERT INTO cursorDiskKV (key, value) VALUES (?, ?)",
+                    (
+                        f"bubbleId:{composer_id}:{bubble_id}",
+                        json.dumps(bubble).encode("utf-8"),
+                    ),
+                )
+
+    composer_data: dict[str, object] = {
+        "composerId": composer_id,
+        "createdAt": 1767337445000,
+        "lastUpdatedAt": 1767337445000,
+        "fullConversationHeadersOnly": headers,
+        "workspaceProjectDir": cwd,
+        "name": "Synthetic IDE composer",
+    }
+    conn.execute(
+        "INSERT INTO cursorDiskKV (key, value) VALUES (?, ?)",
+        (
+            f"composerData:{composer_id}",
+            json.dumps(composer_data).encode("utf-8"),
+        ),
+    )
+    conn.commit()
+    conn.close()
+    return vscdb_path
+
+
 def materialize_cursor(home: Path, session_id: str = "cursor-synth-1") -> Path:
     payload = _load("cursor")
     cwd = str(payload["cwd"])
@@ -195,6 +268,7 @@ def materialize_cursor(home: Path, session_id: str = "cursor-synth-1") -> Path:
             for _ in range(max(1, repeat)):
                 lines.append(json.dumps({"role": "tool", "text": text}))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    materialize_cursor_vscdb(home)
     return path
 
 

@@ -1,4 +1,4 @@
-"""Cursor agent-transcript JSONL (CLI). IDE state.vscdb is deferred."""
+"""Cursor agent-transcript JSONL (CLI) and IDE state.vscdb composers."""
 
 from __future__ import annotations
 
@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 
 from spindle.adapters.cursor import CursorAdapter
+from spindle.adapters.parse_cursor_vscdb import parse_cursor_vscdb
 from spindle.types import Session, Turn
 
 
-def parse_cursor(home: Path) -> list[Session]:
+def _parse_cursor_cli(home: Path) -> list[Session]:
     adapter = CursorAdapter()
     cli_root = adapter.store_roots(home)[-1]
     if not cli_root.is_dir():
@@ -57,3 +58,10 @@ def parse_cursor(home: Path) -> list[Session]:
                 )
             )
     return sessions
+
+
+def parse_cursor(home: Path) -> list[Session]:
+    """CLI agent-transcripts plus IDE composer bubbles from global state.vscdb."""
+    cli = _parse_cursor_cli(home)
+    ide = parse_cursor_vscdb(home)
+    return cli + ide
