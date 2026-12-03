@@ -2,6 +2,30 @@
 
 The repository is **public**. M0 through M9 are on `main`. M10 packet is open.
 
+## Product validation
+
+**Hold feature expansion.** The first offline pilot did not answer whether
+Spindle saves reviewer time or whether a proposed instruction prevents a repeat
+correction.
+
+- A small sample of local Claude Code and Codex sessions yielded no verified
+  repeat correction. The timing measured local model inference. Human review
+  time remains unmeasured.
+- The control passed every synthetic instruction trial, so the trial never
+  reproduced the mistake it was meant to prevent.
+- A separate exact-match experiment removed a tool-error proposal. Whether it
+  removed noise or useful evidence remains unknown.
+
+Resume feature expansion when both checks pass:
+
+1. Starting with a known repeat correction, independently label comparable
+   session sets. A human reviewer using Spindle finds the verified recurrence
+   faster while preserving the accuracy of the review.
+2. Reproduce the mistake without the instruction on a calibration task. Then
+   compare fresh tasks with and without the reviewed instruction under matched
+   conditions. The instruction reduces repeat corrections and preserves
+   independently verified task completion.
+
 ## M10 (segment) — open (packet)
 
 - Acceptance packet: `docs/milestones/m10-segment.md`.

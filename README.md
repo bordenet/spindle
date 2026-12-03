@@ -1,6 +1,9 @@
 # spindle
 
-Your coding agent forgets. A new session starts cold, repeats yesterday's bad edit, and you type the same correction again. Spindle is the offline pass that reads those sessions later, finds the frustration, and proposes changes to memories and skills so the next run gets it right the first time.
+Your coding agent forgets. A new session starts cold, repeats yesterday's bad
+edit, and you type the same correction again. Spindle reads those sessions
+offline, flags signs of friction, and generates reviewable proposals. The goal
+is fewer repeat corrections on completed work.
 
 You stay in control. Proposals are diffs you accept or reject. Spindle never writes into your agent stores.
 
@@ -93,7 +96,9 @@ Not built yet. These commands exit non-zero and print `not implemented yet`
 
 - Task segmentation, attribution, clustering
 
-Next steps: segment tasks within a session.
+Feature expansion is on hold after an inconclusive offline pilot. The next
+step is to verify a recurring correction and test whether a reviewed fix
+prevents it. See [product validation](docs/m0-status.md#product-validation).
 
 ## One-shot rate
 

@@ -41,6 +41,9 @@ packet when the queue is successive.
 <!-- COS:project:start -->
 ## Project queue
 
+Feature expansion is on hold pending the
+[product validation checks](../m0-status.md#product-validation).
+
 Milestones run successively. Do not start Mn+1 until Mn is merged to `main`
 and QA has a PASS table for that milestone's acceptance criteria.
 
