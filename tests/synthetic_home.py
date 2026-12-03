@@ -180,6 +180,33 @@ def materialize_amp(home: Path, thread_id: str = "T-synthetic-amp-1") -> Path:
     return path
 
 
+def materialize_augment(home: Path, session_id: str = "augment-synth-1") -> Path:
+    payload = _load("augment")
+    cwd = str(payload["cwd"])
+    project = home / ".augment" / "sessions-v2" / f"--{_slug(cwd)}--"
+    project.mkdir(parents=True, exist_ok=True)
+    path = project / f"{session_id}.jsonl"
+    stamp = "2026-07-17T10:00:00.000Z"
+    rows: list[dict[str, object]] = [
+        {"type": "session", "version": 3, "id": session_id, "timestamp": stamp, "cwd": cwd}
+    ]
+
+    def message(body: dict[str, object]) -> None:
+        rows.append({"type": "message", "timestamp": stamp, "message": body})
+
+    for signal in payload["signals"]:
+        speaker = signal["speaker"]
+        content = [{"type": "text", "text": str(signal["text"])}]
+        if speaker == "human":
+            message({"role": "user", "content": content})
+            message({"role": "assistant", "content": [{"type": "text", "text": "Working."}]})
+        elif speaker == "tool":
+            for _ in range(max(1, int(signal.get("repeats", 1)))):
+                message({"role": "toolResult", "content": content, "isError": False})
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    return path
+
+
 def materialize_cursor_vscdb(home: Path, composer_id: str = "comp-synthetic-1") -> Path:
     """Build minimal global state.vscdb with composerData and bubbleId rows."""
     payload = _load("cursor")
@@ -274,6 +301,7 @@ def materialize_cursor(home: Path, session_id: str = "cursor-synth-1") -> Path:
 
 def materialize_all(home: Path) -> None:
     materialize_amp(home)
+    materialize_augment(home)
     materialize_claude_code(home)
     materialize_codex(home)
     materialize_grok_build(home)

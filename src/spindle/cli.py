@@ -16,7 +16,7 @@ from spindle.run.run import run_pipeline
 from spindle.score.run import run_score
 from spindle.show.run import run_show
 
-_AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp")
+_AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp", "augment")
 
 
 def main(argv: list[str] | None = None) -> int:

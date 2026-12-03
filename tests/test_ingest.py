@@ -34,6 +34,11 @@ def test_redact_strips_api_key_patterns() -> None:
     assert "sk-[REDACTED]" in redact(raw)
 
 
+def test_redact_strips_jwt() -> None:
+    token = ".".join(("eyJ" + "a" * 12, "eyJ" + "b" * 12, "c" * 16))
+    assert redact(f"token {token} end") == "token [REDACTED-JWT] end"
+
+
 def test_ingest_synthetic_home(tmp_path: Path) -> None:
     materialize_all(tmp_path)
     assert run_ingest(tmp_path) == 0

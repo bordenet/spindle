@@ -30,6 +30,3 @@ def iter_rollout_paths(adapter: Adapter, home: Path) -> Iterator[Path]:
         for path in sorted(root.rglob("rollout-*.jsonl")):
             if path.is_file():
                 yield path
-        for path in sorted(root.rglob("*.jsonl")):
-            if path.is_file() and path.name.startswith("rollout-"):
-                yield path

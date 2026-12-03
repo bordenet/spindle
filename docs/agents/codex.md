@@ -48,6 +48,19 @@ when both exist will lose the human turn. Spindle's parser has to keep
 `user_message` even when a `response_item` repeats or replaces it. That
 drop was observed in deja-vu, not assumed.
 
+## What spindle ingests
+
+**Observed** on a macOS store.
+
+- Typed text comes from `item_completed` `UserMessage` events, else
+  `user_message` events, else `response_item` user messages with injected
+  context removed. One source is used per file.
+- The first `session_meta` row names the file's thread. Subagent rollouts
+  (`source.subagent`) and rollouts with no typed turn are skipped.
+- `function_call_output` and `custom_tool_call_output` are tool turns. A
+  non-zero `exit_code`, `isError`, or `Script failed` adds an `error:` prefix.
+- Compressed `.jsonl.zst` rollouts are not read.
+
 ## Memory and rules
 
 **Documented.** Global: `~/.codex/AGENTS.md`, or `AGENTS.override.md` if

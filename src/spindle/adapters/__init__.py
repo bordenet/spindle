@@ -1,6 +1,7 @@
 """Agent adapters. Native adapters are the ingestion path; see ADR-0001."""
 
 from spindle.adapters.amp import AmpAdapter
+from spindle.adapters.augment import AugmentAdapter
 from spindle.adapters.claude_code import ClaudeCodeAdapter
 from spindle.adapters.codex import CodexAdapter
 from spindle.adapters.cursor import CursorAdapter
@@ -11,6 +12,7 @@ from spindle.adapters.protocol import Adapter
 __all__ = [
     "Adapter",
     "AmpAdapter",
+    "AugmentAdapter",
     "ClaudeCodeAdapter",
     "CodexAdapter",
     "CursorAdapter",
@@ -28,4 +30,5 @@ def agent_adapters() -> list[Adapter]:
         CursorAdapter(),
         GrokBuildAdapter(),
         AmpAdapter(),
+        AugmentAdapter(),
     ]

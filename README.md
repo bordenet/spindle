@@ -32,7 +32,7 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M9)
+## What works today (M9, plus Augment ingest)
 
 M1 adds ingestion; M2 adds scoring; M3 adds proposals; M4 adds `spindle run`;
 M5 adds `spindle report` and wires report into `run`. M6 adds a native parser
@@ -47,6 +47,12 @@ M9 adds `spindle measure`, a read-only one-shot rate. One task is one ingested
 session. A session counts as one-shot when it has zero `corrective_turn`
 findings. The command prints that share overall and per agent, repo (`cwd`),
 and day. It does not segment tasks inside a session.
+Augment is ingested from the Auggie CLI (current and legacy stores) and from
+the VS Code extension's local conversations; see
+[docs/agents/augment.md](docs/agents/augment.md). The Claude Code and Codex
+parsers keep only typed text as human turns, keep tool results, date each
+session, and skip subagent transcripts. For Augment, Claude Code and Codex, a
+session nobody typed into is not ingested.
 Agent stores are read-only. Secrets are redacted before anything is written to
 the spindle database.
 
@@ -55,8 +61,9 @@ Shipped:
 - Python package and `spindle` CLI
 - `spindle doctor`: read-only check that local agent store paths exist
 - `spindle ingest`: native parsers for Claude Code, Codex, Grok Build, Cursor
-  CLI agent-transcripts, Cursor IDE `state.vscdb` composer bubbles, and legacy
-  local Amp thread files (one JSON per thread)
+  CLI agent-transcripts, Cursor IDE `state.vscdb` composer bubbles, legacy
+  local Amp thread files (one JSON per thread), and Augment (Auggie CLI and
+  VS Code extension)
 - `spindle score`: deterministic frustration-signal labels on ingested human
   and tool turns, stored in SQLite with stable ids (session + turn + class)
 - `spindle propose`: reviewable `.md` and `.diff` artifacts under
@@ -117,14 +124,16 @@ uv run spindle report
 ```
 
 `spindle doctor` checks whether the usual Claude Code, Codex, Cursor, Grok
-Build, and Amp store paths exist under your home directory. It does not open
-session files. Pass `--home` to point it at another home directory (useful for
-tests).
+Build, Amp, and Augment store paths exist under your home directory. It does not
+open session files. Pass `--home` to point it at another home directory (useful
+for tests).
 
 `spindle ingest` reads those stores and writes `~/.spindle/spindle.db`. Pass
 `--agent` to limit agents (repeatable). Pass `--home` when testing against a
 synthetic home. Re-running ingest for the same session id replaces turns in
-place (idempotent).
+place (idempotent). Ingest never deletes a session that a store or parser no
+longer yields. After upgrading past the parser changes above, remove
+`~/.spindle/spindle.db` and run again to drop rows the old parsers wrote.
 
 `spindle score` reads the spindle database under `--home` (default: your home),
 labels explicit, behavioral, outcome, and corrective evidence on ingested turns,
@@ -160,10 +169,13 @@ exit non-zero with a clear message. `--home` matches other commands.
 ## Privacy
 
 - Agent stores are read-only. Spindle must not write into `~/.claude`,
-  `~/.codex`, Cursor's `state.vscdb`, `~/.grok`, or Amp's thread directory.
+  `~/.codex`, Cursor's `state.vscdb`, `~/.grok`, `~/.augment`, VS Code's
+  workspace storage, or Amp's thread directory.
 - The Python package makes no network calls. No telemetry, no account, no
   cloud service.
-- Redaction runs before persistence. There is no switch that turns it off.
+- Redaction runs before persistence. There is no switch that turns it off. It
+  covers common credential shapes only, so treat the spindle database as
+  sensitive. Deleted rows are overwritten (`secure_delete`).
 - Proposals, when they exist, are diffs a person applies. Nothing is written
   into a memory file in place.
 - Do not commit transcripts. `.gitignore` blocks `*.jsonl`, `*.vscdb`,

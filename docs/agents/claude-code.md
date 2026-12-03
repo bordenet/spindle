@@ -30,6 +30,21 @@ cass v0.11.0 (`claude_code`, user and tool rows both present).
 directory name `-Users-example-demo` matches that rule for
 `/Users/example/demo`.
 
+## What spindle ingests
+
+**Observed** on a macOS store. Claude Code writes much more than typed input
+as `user` rows.
+
+- Typed text is `human`. Rows marked meta or compaction summary, rows whose
+  `origin.kind` is not `human`, and scripted rows (`promptSource` `sdk` or
+  `system` with no human origin) are not.
+- Injected `<system-reminder>` and `<pasted_content>` blocks are removed. A
+  slash command counts only for the arguments typed after it.
+- `tool_result` blocks inside `user` rows are tool turns; `is_error` adds an
+  `error:` prefix.
+- Transcripts under `subagents/` are skipped, as is any session with no typed
+  turn, which covers headless runs.
+
 ## Memory and rules
 
 **Documented.** Global instructions: `~/.claude/CLAUDE.md`. Project

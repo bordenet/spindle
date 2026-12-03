@@ -98,6 +98,8 @@ def connect(path: Path | str) -> sqlite3.Connection:
     """Open or create the spindle database and apply migrations."""
     db = sqlite3.Connection(str(path))
     db.execute("PRAGMA foreign_keys = ON")
+    # Overwrite deleted content, so a turn re-redacted later leaves no old copy.
+    db.execute("PRAGMA secure_delete = ON")
     db.executescript(_DDL)
     row = db.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()
     if row is None:
