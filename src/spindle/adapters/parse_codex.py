@@ -2,7 +2,9 @@
 
 What a person typed is recorded as an ``item_completed`` ``UserMessage`` event
 in current rollouts, as ``user_message`` in earlier ones, and only as a
-``response_item`` user message otherwise; one of the three is used per file.
+``response_item`` user message otherwise. The most reliable source in a file is
+used; a lesser one counts only for turns recorded before it that it does not
+repeat, as when an older session is resumed by a newer Codex.
 Subagent rollouts and sessions with no typed turn are skipped.
 """
 
@@ -10,14 +12,18 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 from spindle.adapters.codex import CodexAdapter, iter_rollout_paths
-from spindle.adapters.transcript import TurnLog, block_text
+from spindle.adapters.transcript import TurnLog, block_text, jsonl_rows, report_skips
 from spindle.types import Session, TurnRole
 
-_INJECTED = re.compile(r"^\s*(?:<[a-z_]+|# AGENTS\.md)")
+_TAG_NAME = re.compile(r"<([A-Za-z_][\w-]*)")
+_LONE_TAG = re.compile(r"<[^<>]*>")
+_AGENTS_HEADER = "# AGENTS.md"
 _REPLY = re.compile(r"^\s*<send_user_message_question_reply>(.*)</\w+>\s*$", re.S)
 _OUTPUTS = ("function_call_output", "custom_tool_call_output")
 _TEXT_BLOCKS = ("input_text", "output_text", "text")
@@ -35,7 +41,7 @@ def _answers(text: str) -> str:
         return text
     try:
         payload = json.loads(match.group(1))
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         return ""
     items = payload if isinstance(payload, list) else [payload]
     found = (item.get("answer") for item in items if isinstance(item, dict))
@@ -49,7 +55,7 @@ def _failed(chunk: str) -> bool:
         return False
     try:
         payload = json.loads(chunk)
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         return False
     if not isinstance(payload, dict):
         return False
@@ -66,6 +72,27 @@ def _tool_record(output: object) -> _Record:
         chunks = []
     body = "\n".join(chunk for chunk in chunks if chunk)
     return None, "tool", body, any(_failed(chunk) for chunk in chunks)
+
+
+def _is_injected(block: str) -> bool:
+    """Context Codex adds as a user block: a wrapped pair, a lone tag or AGENTS.md."""
+    text = block.strip()
+    if text.startswith(_AGENTS_HEADER):
+        return True
+    if _REPLY.match(text):
+        return False
+    if _LONE_TAG.fullmatch(text):
+        return True
+    name = _TAG_NAME.match(text)
+    return name is not None and text.endswith(f"</{name.group(1)}>")
+
+
+def _typed_blocks(content: object) -> str:
+    if isinstance(content, str):
+        return "" if _is_injected(content) else content
+    blocks = content if isinstance(content, list) else []
+    texts = (block_text([block], *_TEXT_BLOCKS) for block in blocks)
+    return "\n".join(text for text in texts if text and not _is_injected(text))
 
 
 def _record(kind: object, payload: dict[str, Any]) -> _Record | None:
@@ -88,13 +115,10 @@ def _record(kind: object, payload: dict[str, Any]) -> _Record | None:
         return _tool_record(payload.get("output") or payload.get("content"))
     if inner != "message":
         return None
-    text = block_text(payload.get("content"), *_TEXT_BLOCKS)
     if payload.get("role") == "assistant":
-        return None, "assistant", text, False
+        return None, "assistant", block_text(payload.get("content"), *_TEXT_BLOCKS), False
     if payload.get("role") == "user":
-        if _INJECTED.match(text) and not _REPLY.match(text):
-            return None
-        return _RESPONSE, "human", _answers(text), False
+        return _RESPONSE, "human", _answers(_typed_blocks(payload.get("content"))), False
     return None
 
 
@@ -103,20 +127,39 @@ def _is_subagent(meta: dict[str, Any]) -> bool:
     return isinstance(source, dict) and "subagent" in source
 
 
-def _parse_file(path: Path) -> Session | None:
-    try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return None
+def _human_rows(records: list[_Record], candidates: Iterable[int]) -> set[int]:
+    """Which of the candidate human records to keep.
+
+    All of the most reliable source, plus lesser records that come before it and
+    do not repeat one of its bodies. Those are sorted out the same way.
+    """
+    remaining = list(candidates)
+    kept: set[int] = set()
+    while remaining:
+        best = min(source for index in remaining if (source := records[index][0]) is not None)
+        chosen = [index for index in remaining if records[index][0] == best]
+        kept.update(chosen)
+        repeats = Counter(records[index][2].strip() for index in chosen)
+        earlier: list[int] = []
+        for index in remaining:
+            if index >= chosen[0]:
+                break
+            body = records[index][2].strip()
+            if repeats[body]:
+                repeats[body] -= 1
+            else:
+                earlier.append(index)
+        remaining = earlier
+    return kept
+
+
+def _parse_file(path: Path) -> Session | str:
+    """The session in one rollout, or why it was left out."""
     meta: dict[str, Any] | None = None
     updated_at: str | None = None
     records: list[_Record] = []
-    for line in lines:
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(row, dict) or not isinstance(row.get("payload"), dict):
+    for row in jsonl_rows(path, "codex"):
+        if not isinstance(row.get("payload"), dict):
             continue
         if isinstance(row.get("timestamp"), str):
             updated_at = row["timestamp"]
@@ -125,20 +168,26 @@ def _parse_file(path: Path) -> Session | None:
             if meta is None:
                 meta = row["payload"]
                 if _is_subagent(meta):
-                    return None
+                    return "subagent rollout(s)"
             continue
         record = _record(row.get("type"), row["payload"])
         if record is not None:
             records.append(record)
-    sources = [source for source, _, body, _ in records if source is not None and body.strip()]
-    if not sources:
-        return None
-    best = min(sources)
+    typed = _human_rows(
+        records,
+        (
+            i
+            for i, (source, _, body, _) in enumerate(records)
+            if source is not None and body.strip()
+        ),
+    )
+    if not typed:
+        return "rollout(s) with no typed turn"
     turns = TurnLog()
-    for source, role, body, failed in records:
+    for index, (source, role, body, failed) in enumerate(records):
         if role == "tool":
             turns.add_tool(body, failed=failed)
-        elif source is None or source == best:
+        elif source is None or index in typed:
             turns.add(role, body)
     meta = meta or {}
     ident = meta.get("id") or meta.get("thread_id")
@@ -156,11 +205,14 @@ def _parse_file(path: Path) -> Session | None:
 def parse_codex(home: Path) -> list[Session]:
     """One session per id; between copies of one id, the one with more turns wins."""
     found: dict[str, Session] = {}
+    skipped: Counter[str] = Counter()
     for path in iter_rollout_paths(CodexAdapter(), home):
         session = _parse_file(path)
-        if session is None:
+        if isinstance(session, str):
+            skipped[session] += 1
             continue
         held = found.get(session.session_id)
         if held is None or len(session.turns) > len(held.turns):
             found[session.session_id] = session
+    report_skips("codex", skipped)
     return list(found.values())

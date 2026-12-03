@@ -1,7 +1,7 @@
 # Codex CLI
 
-Not yet observed on the owner's machine. Verify paths in M1 with
-`spindle doctor`.
+Verify paths with `spindle doctor`. "What spindle ingests" records what was
+seen on a real macOS store.
 
 ## Sessions
 
@@ -53,12 +53,17 @@ drop was observed in deja-vu, not assumed.
 **Observed** on a macOS store.
 
 - Typed text comes from `item_completed` `UserMessage` events, else
-  `user_message` events, else `response_item` user messages with injected
-  context removed. One source is used per file.
+  `user_message` events, else `response_item` user messages. A lesser source
+  counts only for turns recorded before the better one begins that it does not
+  repeat, as when an older session is resumed by a newer Codex.
+- In `response_item` messages, a block that is a lone tag, a wrapped
+  `<name>...</name>` pair or an `AGENTS.md` header is injected context.
 - The first `session_meta` row names the file's thread. Subagent rollouts
   (`source.subagent`) and rollouts with no typed turn are skipped.
 - `function_call_output` and `custom_tool_call_output` are tool turns. A
   non-zero `exit_code`, `isError`, or `Script failed` adds an `error:` prefix.
+- Unreadable files, undecodable lines and counts of skipped rollouts are
+  printed on stderr.
 - Compressed `.jsonl.zst` rollouts are not read.
 
 ## Memory and rules

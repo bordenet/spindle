@@ -20,7 +20,7 @@ _FOOTER = 48
 _TABLE_MAGIC = bytes.fromhex("57fb808b247547db")
 _DELETION = 0
 _VALUE = 1
-_FULL, _FIRST, _MIDDLE, _LAST = 1, 2, 3, 4
+_ZERO, _FULL, _FIRST, _MIDDLE, _LAST = 0, 1, 2, 3, 4
 
 
 class CorruptStore(ValueError):
@@ -92,6 +92,11 @@ def _log_records(data: bytes) -> Iterator[bytes]:
             pos += left
             continue
         length, kind = struct.unpack_from("<HB", data, pos + 4)
+        if kind == _ZERO and length == 0:
+            pos += left  # preallocated space
+            continue
+        if kind not in (_FULL, _FIRST, _MIDDLE, _LAST) or length > left - _LOG_HEADER:
+            raise CorruptStore("bad log record header")
         pos += _LOG_HEADER
         if pos + length > len(data):
             return  # a record still being written
@@ -139,6 +144,8 @@ def _block(data: bytes, offset: int, size: int) -> Iterator[tuple[bytes, bytes]]
         raise CorruptStore("short block")
     restarts = struct.unpack_from("<I", raw, len(raw) - 4)[0]
     limit = len(raw) - 4 - 4 * restarts
+    if limit < 0:
+        raise CorruptStore("bad restart count")
     pos = 0
     key = b""
     while pos < limit:
@@ -146,6 +153,8 @@ def _block(data: bytes, offset: int, size: int) -> Iterator[tuple[bytes, bytes]]
         unshared, pos = _varint(raw, pos)
         value_size, pos = _varint(raw, pos)
         suffix, pos = _take(raw, pos, unshared)
+        if shared > len(key):
+            raise CorruptStore("bad shared key length")
         key = key[:shared] + suffix
         value, pos = _take(raw, pos, value_size)
         yield key, value
@@ -179,7 +188,11 @@ def read_store(directory: Path, prefix: bytes) -> tuple[dict[bytes, bytes], list
     """
     latest: dict[bytes, tuple[int, bytes | None]] = {}
     problems: list[str] = []
-    for path in sorted(directory.iterdir()):
+    try:
+        paths = sorted(directory.iterdir())
+    except OSError as error:
+        return {}, [error.strerror or str(error)]
+    for path in paths:
         if path.suffix == ".log":
             reader = _log_entries
         elif path.suffix in (".ldb", ".sst"):

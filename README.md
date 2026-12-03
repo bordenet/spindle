@@ -132,8 +132,11 @@ for tests).
 `--agent` to limit agents (repeatable). Pass `--home` when testing against a
 synthetic home. Re-running ingest for the same session id replaces turns in
 place (idempotent). Ingest never deletes a session that a store or parser no
-longer yields. After upgrading past the parser changes above, remove
-`~/.spindle/spindle.db` and run again to drop rows the old parsers wrote.
+longer yields, and warns while a database holds rows an earlier version wrote.
+Such rows can include sessions that are now skipped, with weaker redaction. To
+drop them, remove `~/.spindle/spindle.db` and run again; sessions whose source
+files are gone will not come back. Proposals and reports already written under
+`~/.spindle` are separate files.
 
 `spindle score` reads the spindle database under `--home` (default: your home),
 labels explicit, behavioral, outcome, and corrective evidence on ingested turns,

@@ -1,8 +1,8 @@
 # Claude Code
 
-Not yet observed on the owner's machine. Verify paths in M1 with
-`spindle doctor`. The runs below used a synthetic home on the VM that
-produced this repository.
+Verify paths with `spindle doctor`. The synthetic runs below used a home on
+the VM that produced this repository; "What spindle ingests" records what was
+later seen on a real macOS store.
 
 ## Sessions
 
@@ -40,10 +40,14 @@ as `user` rows.
   `system` with no human origin) are not.
 - Injected `<system-reminder>` and `<pasted_content>` blocks are removed. A
   slash command counts only for the arguments typed after it.
+- Interrupt markers, `<bash-...>` and `<local-command...>` rows and task
+  notifications are not turns.
 - `tool_result` blocks inside `user` rows are tool turns; `is_error` adds an
   `error:` prefix.
-- Transcripts under `subagents/` are skipped, as is any session with no typed
-  turn, which covers headless runs.
+- `isSidechain` rows and transcripts under `subagents/` are skipped, as is any
+  session with no typed turn, which covers headless runs.
+- Unreadable files, undecodable lines and counts of skipped transcripts are
+  printed on stderr.
 
 ## Memory and rules
 

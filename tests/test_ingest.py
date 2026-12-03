@@ -3,10 +3,13 @@ from pathlib import Path
 
 import pytest
 
+from spindle.adapters.transcript import TurnLog
 from spindle.cli import main
-from spindle.ingest import run_ingest, spindle_db_path
+from spindle.ingest import persist_sessions, run_ingest, spindle_db_path
 from spindle.redact import redact
 from spindle.schema import SCHEMA_VERSION, connect
+from spindle.score.detect import detect_tool_behavioral
+from spindle.types import Session, Turn
 from synthetic_home import (
     materialize_all,
     materialize_amp,
@@ -144,3 +147,56 @@ def test_amp_missing_threads_non_fatal(tmp_path: Path, capsys: pytest.CaptureFix
     assert run_ingest(tmp_path, agents=["amp"]) == 0
     err = capsys.readouterr().err
     assert "no parser" not in err
+
+
+def test_connection_settings_and_indexes(tmp_path: Path) -> None:
+    conn = connect(tmp_path / "t.db")
+    assert conn.execute("PRAGMA secure_delete").fetchone()[0] == 1
+    names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    assert {"idx_turns_session", "idx_score_findings_turn"} <= names
+    conn.close()
+
+
+def test_cwd_is_redacted_and_odd_ids_persist(tmp_path: Path) -> None:
+    conn = connect(tmp_path / "t.db")
+    token = "ghp_" + "Ab3" * 12
+    session = Session(
+        agent="augment",
+        session_id="a\udfe2",
+        cwd=f"/Users/example/{token}",
+        source_path="/Users/example/s\udce9",
+        updated_at=None,
+        turns=(Turn(seq=0, role="human", body="hi"),),
+    )
+    assert persist_sessions(conn, [session]) == 1
+    cwd = conn.execute("SELECT cwd FROM sessions").fetchone()[0]
+    assert token not in cwd
+    conn.close()
+
+
+def test_rows_from_an_earlier_version_are_reported_not_deleted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    materialize_codex(tmp_path)
+    for _ in range(2):
+        assert run_ingest(tmp_path, agents=["codex"]) == 0
+    assert "earlier version" not in capsys.readouterr().err
+    conn = connect(spindle_db_path(tmp_path))
+    conn.execute("DELETE FROM schema_meta WHERE key = 'parser_version'")
+    conn.execute(
+        "INSERT INTO sessions (agent, session_id, source_path) VALUES ('codex', 'stale', 'x')"
+    )
+    conn.commit()
+    conn.close()
+    for _ in range(2):
+        assert run_ingest(tmp_path, agents=["codex"]) == 0
+        assert "earlier version" in capsys.readouterr().err
+    conn = connect(spindle_db_path(tmp_path))
+    assert conn.execute("SELECT 1 FROM sessions WHERE session_id = 'stale'").fetchone()
+    conn.close()
+
+
+def test_failed_tool_turns_are_scored() -> None:
+    turns = TurnLog()
+    turns.add_tool("", failed=True)
+    assert detect_tool_behavioral(turns.items[0].body)

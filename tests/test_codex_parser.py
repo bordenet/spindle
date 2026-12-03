@@ -102,7 +102,98 @@ def test_subagent_and_unattended_rollouts_are_skipped(tmp_path: Path) -> None:
 
 
 def test_copies_of_one_id_keep_the_longer(tmp_path: Path) -> None:
-    _write(tmp_path, "e", [_meta("dup"), _item("one"), _item("two")])
-    _write(tmp_path, "f", [_meta("dup"), _item("one")])
+    _write(tmp_path, "e", [_meta("dup"), _item("one")])
+    _write(tmp_path, "f", [_meta("dup"), _item("one"), _item("two")])
     (session,) = parse_codex(tmp_path)
     assert len(session.turns) == 2
+
+
+def _event(text: str) -> dict[str, object]:
+    return _row("event_msg", type="user_message", message=text)
+
+
+def _humans(home: Path) -> list[str]:
+    (session,) = parse_codex(home)
+    return [t.body for t in session.turns if t.role == "human"]
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        # An older session resumed under a newer Codex.
+        ([_event("old 1"), _event("old 2"), _item("new")], ["old 1", "old 2", "new"]),
+        ([_said("user", "oldest"), _event("newer")], ["oldest", "newer"]),
+        (
+            [
+                _said("user", "old"),
+                _event("old"),
+                _said("user", "new"),
+                _item("new"),
+            ],
+            ["old", "new"],
+        ),
+        # Lesser records after the reliable source begins are not typed input.
+        ([_event("typed"), _said("user", "context")], ["typed"]),
+        ([_item("typed"), _event("echo, reworded")], ["typed"]),
+        # The same text typed twice stays twice.
+        (
+            [_said("user", "go"), _item("go"), _said("user", "go"), _item("go")],
+            ["go", "go"],
+        ),
+    ],
+)
+def test_human_sources_in_one_file(
+    tmp_path: Path, rows: list[dict[str, object]], expected: list[str]
+) -> None:
+    _write(tmp_path, "m", [_meta("mixed"), *rows])
+    assert _humans(tmp_path) == expected
+
+
+def test_fallback_keeps_messages_that_start_with_a_tag(tmp_path: Path) -> None:
+    blocks = [
+        {"type": "input_text", "text": '<image name="shot">'},
+        {"type": "input_text", "text": "</image>"},
+        {"type": "input_text", "text": "what is wrong here"},
+    ]
+    _write(
+        tmp_path,
+        "t",
+        [
+            _meta("tags"),
+            _said("user", "<div> does not render, fix it"),
+            _row("response_item", type="message", role="user", content=blocks),
+        ],
+    )
+    assert _humans(tmp_path) == ["<div> does not render, fix it", "what is wrong here"]
+
+
+def test_error_flag_and_oversized_numbers(tmp_path: Path) -> None:
+    huge = '{"n": ' + "7" * 5000 + "}"
+    _write(
+        tmp_path,
+        "n",
+        [_meta("odd"), _item("go"), _output(json.dumps({"isError": True})), _output(huge)],
+    )
+    (session,) = parse_codex(tmp_path)
+    assert [t.body.startswith("error: ") for t in session.turns if t.role == "tool"] == [
+        True,
+        False,
+    ]
+
+
+def test_unicode_line_separators_do_not_split_rows(tmp_path: Path) -> None:
+    path = tmp_path / ".codex" / "sessions" / "rollout-u.jsonl"
+    path.parent.mkdir(parents=True)
+    rows = [_meta("sep"), _item("NO wrong\u2028fix\u0085it")]
+    text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+    path.write_text(text, encoding="utf-8")
+    assert _humans(tmp_path) == ["NO wrong\u2028fix\u0085it"]
+
+
+def test_skipped_rollouts_are_counted(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(tmp_path, "c", [_meta("sub", {"subagent": {"other": "review"}}), _item("delegated")])
+    _write(tmp_path, "d", [_meta("quiet"), _said("assistant", "alone")])
+    parse_codex(tmp_path)
+    err = capsys.readouterr().err
+    assert "1 subagent rollout(s)" in err
+    assert "1 rollout(s) with no typed turn" in err

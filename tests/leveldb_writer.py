@@ -6,6 +6,8 @@ import struct
 
 _BLOCK = 32768
 
+Write = tuple[int, bytes, bytes | None]
+
 
 def varint(value: int) -> bytes:
     out = bytearray()
@@ -16,29 +18,45 @@ def varint(value: int) -> bytes:
     return bytes(out)
 
 
-def log_file(writes: list[tuple[int, bytes, bytes | None]]) -> bytes:
-    """One write batch per (sequence, key, value); ``None`` deletes."""
-    out = bytearray()
-    for sequence, key, value in writes:
-        batch = struct.pack("<QI", sequence, 1)
+def _batch(writes: list[Write]) -> bytes:
+    batch = bytearray(struct.pack("<QI", writes[0][0], len(writes)))
+    for _, key, value in writes:
         batch += bytes([0 if value is None else 1]) + varint(len(key)) + key
         if value is not None:
             batch += varint(len(value)) + value
-        first = True
-        while True:
-            left = _BLOCK - len(out) % _BLOCK
-            if left < 7:
-                out += b"\0" * left
-                continue
-            fragment, batch = batch[: left - 7], batch[left - 7 :]
-            if first:
-                kind = 2 if batch else 1
-            else:
-                kind = 3 if batch else 4
-            out += struct.pack("<IHB", 0, len(fragment), kind) + fragment
-            first = False
-            if not batch:
-                break
+    return bytes(batch)
+
+
+def _frame(out: bytearray, batch: bytes) -> None:
+    first = True
+    while True:
+        left = _BLOCK - len(out) % _BLOCK
+        if left < 7:
+            out += b"\0" * left
+            continue
+        fragment, batch = batch[: left - 7], batch[left - 7 :]
+        if first:
+            kind = 2 if batch else 1
+        else:
+            kind = 3 if batch else 4
+        out += struct.pack("<IHB", 0, len(fragment), kind) + fragment
+        first = False
+        if not batch:
+            return
+
+
+def log_file(writes: list[Write]) -> bytes:
+    """One write batch per (sequence, key, value); ``None`` deletes."""
+    out = bytearray()
+    for write in writes:
+        _frame(out, _batch([write]))
+    return bytes(out)
+
+
+def log_batch(writes: list[Write]) -> bytes:
+    """All writes in one batch, numbered from the first one's sequence."""
+    out = bytearray()
+    _frame(out, _batch(writes))
     return bytes(out)
 
 
@@ -48,14 +66,25 @@ def snappy_literal(data: bytes) -> bytes:
 
 
 def _block(entries: list[tuple[bytes, bytes]]) -> bytes:
+    """Entries with shared key prefixes and a single restart point."""
     body = bytearray()
+    previous = b""
     for key, value in entries:
-        body += varint(0) + varint(len(key)) + varint(len(value)) + key + value
+        shared = 0
+        while shared < min(len(key), len(previous)) and key[shared] == previous[shared]:
+            shared += 1
+        body += varint(shared) + varint(len(key) - shared) + varint(len(value))
+        body += key[shared:] + value
+        previous = key
     return bytes(body) + struct.pack("<II", 0, 1)
 
 
-def table_file(writes: list[tuple[int, bytes, bytes]], *, compress: bool) -> bytes:
-    internal = [(key + ((seq << 8) | 1).to_bytes(8, "little"), value) for seq, key, value in writes]
+def table_file(writes: list[Write], *, compress: bool, per_block: int = 100) -> bytes:
+    """A sorted table; writes must be in key order and ``None`` is a tombstone."""
+    internal = [
+        (key + ((seq << 8) | (value is not None)).to_bytes(8, "little"), value or b"")
+        for seq, key, value in writes
+    ]
     out = bytearray()
 
     def append(raw: bytes, *, squeeze: bool) -> bytes:
@@ -64,8 +93,11 @@ def table_file(writes: list[tuple[int, bytes, bytes]], *, compress: bool) -> byt
         out.extend(stored + bytes([1 if squeeze else 0]) + b"\0\0\0\0")
         return handle
 
-    data = append(_block(internal), squeeze=compress)
+    index_entries: list[tuple[bytes, bytes]] = []
+    for start in range(0, len(internal), per_block):
+        chunk = internal[start : start + per_block]
+        index_entries.append((chunk[-1][0], append(_block(chunk), squeeze=compress)))
     meta = append(_block([]), squeeze=False)
-    index = append(_block([(internal[-1][0], data)]), squeeze=False)
+    index = append(_block(index_entries), squeeze=False)
     footer = (meta + index).ljust(40, b"\0") + bytes.fromhex("57fb808b247547db")
     return bytes(out) + footer

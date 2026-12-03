@@ -17,7 +17,8 @@ The formats are not taken from published documentation and may change.
 | VS Code | `<Code user dir>/workspaceStorage/<hash>/Augment.vscode-augment/augment-kv-store/` | LevelDB, `exchange:<conversation>:<uuid>` JSON values |
 
 `AUGMENT_CACHE_DIR` moves both CLI stores. `AUGGIE_CODING_AGENT_DIR` moves the
-current CLI store only and takes precedence for it. The Code user directory is
+current CLI store only and takes precedence for it. Both variables apply even
+when `--home` is given. The Code user directory is
 `~/Library/Application Support/Code/User` on macOS, `%APPDATA%\Code\User` on
 Windows and `~/.config/Code/User` elsewhere. Only the macOS path was observed.
 
@@ -31,7 +32,8 @@ Windows and `~/.config/Code/User` elsewhere. Only the macOS path was observed.
 
 - A failed tool call (`isError`, `is_error`, or a non-zero shell exit) is
   stored with an `error:` prefix so `spindle score` counts it.
-- An expanded `<skill ...>` block is removed. Text typed after it is kept.
+- Leading expanded `<skill ...>` blocks are removed, each up to a `</skill>`
+  on its own line. Text typed after them is kept.
 - Hook context, background and subagent notifications, compaction and chat
   summaries, checkpoint delimiters, thinking, images and IDE state are not
   turns.
@@ -41,16 +43,19 @@ Windows and `~/.config/Code/User` elsewhere. Only the macOS path was observed.
 
 - CLI: the current store replaces the legacy one. Between two current copies
   the newer, then longer, one wins.
+- A CLI session replaces a VS Code conversation with the same id.
 - VS Code: a conversation found in several workspaces is merged, and takes the
   folder of the workspace holding most of it. An unanswered `sent` placeholder
   that shares a timestamp and text with a finished exchange is dropped.
+  Exchanges without a timestamp are never combined.
 
 ## Reading LevelDB
 
 `spindle.adapters.leveldb` is a small standard-library reader for logs and
 sorted tables, uncompressed or Snappy. It takes no lock, does not replay the
-manifest and does not verify checksums. A file it cannot decode is reported on
-stderr, and the rest of the store is still read.
+manifest and does not verify checksums. A file or record it cannot decode is
+reported on stderr, and the rest of the store is still read. Without checksums,
+some damage can still pass unnoticed.
 
 ## Known limits
 

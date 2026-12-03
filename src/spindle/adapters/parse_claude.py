@@ -8,19 +8,19 @@ Subagent transcripts and sessions with no typed turn are skipped.
 
 from __future__ import annotations
 
-import json
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 from spindle.adapters.claude_code import ClaudeCodeAdapter
-from spindle.adapters.transcript import TurnLog, block_text
+from spindle.adapters.transcript import TurnLog, block_text, jsonl_rows, report_skips
 from spindle.types import Session
 
 _SUBAGENT_DIR = "subagents"
 _HIDDEN_FLAGS = ("isMeta", "isCompactSummary", "isVisibleInTranscriptOnly")
 _SCRIPTED_SOURCES = ("sdk", "system")
-_INJECTED_BLOCKS = re.compile(r"<(system-reminder|pasted_content)\b[^>]*>.*?</\1\b[^>]*>", re.S)
+_INJECTED_OPEN = re.compile(r"<(system-reminder|pasted_content)\b[^<>]*>")
 _NOT_TYPED = ("<local-command", "<bash-", "<task-notification", "[Request interrupted by user")
 _COMMAND = ("<command-name>", "<command-message>")
 _COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
@@ -35,9 +35,28 @@ def _is_typed(row: dict[str, Any]) -> bool:
     return row.get("promptSource") not in _SCRIPTED_SOURCES
 
 
+def _strip_injected(text: str) -> str:
+    """Remove injected blocks. One pass, however many tags are left unclosed."""
+    kept: list[str] = []
+    pos = 0
+    unclosed: set[str] = set()
+    for opening in _INJECTED_OPEN.finditer(text):
+        name = opening.group(1)
+        if opening.start() < pos or name in unclosed:
+            continue
+        closing = re.compile(rf"</{name}\b[^<>]*>").search(text, opening.end())
+        if closing is None:
+            unclosed.add(name)
+            continue
+        kept.append(text[pos : opening.start()])
+        pos = closing.end()
+    kept.append(text[pos:])
+    return "".join(kept)
+
+
 def _typed_text(text: str) -> str:
     """Remove injected and pasted blocks; keep a slash command's typed arguments."""
-    cleaned = _INJECTED_BLOCKS.sub("", text).strip()
+    cleaned = _strip_injected(text).strip()
     if cleaned.startswith(_COMMAND):
         match = _COMMAND_ARGS.search(cleaned)
         return match.group(1).strip() if match else ""
@@ -58,19 +77,11 @@ def _add_user(turns: TurnLog, row: dict[str, Any], content: object) -> None:
 
 
 def _parse_file(path: Path) -> Session | None:
-    try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return None
     turns = TurnLog()
     cwd: str | None = None
     updated_at: str | None = None
-    for line in lines:
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(row, dict) or row.get("isSidechain"):
+    for row in jsonl_rows(path, "claude-code"):
+        if row.get("isSidechain"):
             continue
         if cwd is None and isinstance(row.get("cwd"), str):
             cwd = row["cwd"]
@@ -81,12 +92,6 @@ def _parse_file(path: Path) -> Session | None:
             _add_user(turns, row, content)
         elif kind == "assistant":
             turns.add("assistant", block_text(content))
-        elif kind in ("tool_result", "tool-output"):
-            nested = row.get("tool_result")
-            raw = row.get("content") or (
-                nested.get("content") if isinstance(nested, dict) else None
-            )
-            turns.add_tool(block_text(raw), failed=row.get("is_error") is True)
         else:
             continue
         if isinstance(row.get("timestamp"), str):
@@ -105,13 +110,20 @@ def _parse_file(path: Path) -> Session | None:
 
 def parse_claude_code(home: Path) -> list[Session]:
     sessions: list[Session] = []
+    skipped: Counter[str] = Counter()
     for root in ClaudeCodeAdapter().store_roots(home):
         if not root.is_dir():
             continue
         for path in sorted(root.rglob("*.jsonl")):
-            if not path.is_file() or _SUBAGENT_DIR in path.relative_to(root).parts:
+            if not path.is_file():
+                continue
+            if _SUBAGENT_DIR in path.relative_to(root).parts:
+                skipped["subagent transcript(s)"] += 1
                 continue
             session = _parse_file(path)
-            if session is not None:
+            if session is None:
+                skipped["transcript(s) with no typed turn"] += 1
+            else:
                 sessions.append(session)
+    report_skips("claude-code", skipped)
     return sessions

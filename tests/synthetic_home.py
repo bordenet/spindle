@@ -43,7 +43,10 @@ def materialize_claude_code(home: Path, session_id: str = "claude-synth-1") -> P
         elif speaker == "tool":
             repeat = int(signal.get("repeats", 1))
             for _ in range(repeat):
-                lines.append(json.dumps({"type": "tool_result", "content": text, "is_error": True}))
+                block = {"type": "tool_result", "content": text, "is_error": True}
+                lines.append(
+                    json.dumps({"type": "user", "message": {"role": "user", "content": [block]}})
+                )
     lines.append(
         json.dumps(
             {

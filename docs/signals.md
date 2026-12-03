@@ -40,8 +40,8 @@ Tool errors and non-zero exit codes are evidence of a failed attempt.
 They are not, by themselves, frustration.
 
 A recurring pattern needs at least two episodes in at least two root
-sessions. A subagent rollout counts toward its parent session, not as a
-second independent episode. In M3, `spindle propose` applies a dev gate
+sessions. A subagent is never a second independent episode; Claude Code and
+Codex subagent transcripts are not ingested. In M3, `spindle propose` applies a dev gate
 instead: `--min-evidence` (default 2) requires at least that many findings
 and that many distinct ingested sessions for the same `signal_kind` before
 writing a proposal artifact. Orchestrator polling loops (the same
@@ -61,7 +61,7 @@ and a short excerpt. They are not yet weighted.
 profanity tiers above, all-caps instructions, the same instruction
 repeated.
 
-**Behavioral.** Interrupts, rejected edits, reverts, re-prompting,
+**Behavioral.** Interrupts (not yet ingested), rejected edits, reverts, re-prompting,
 tool-error loops, the same failed command, permission denials,
 re-explaining after compaction, abandoning a long task. Polling loops as
 above.

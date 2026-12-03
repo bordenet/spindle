@@ -2,7 +2,7 @@
   "synthetic": true,
   "agent": "augment",
   "cwd": "/Users/example/demo",
-  "note": "JSON stand-in for one legacy thread file. Not a real session.",
+  "note": "Signals for one synthetic Auggie CLI session. Not a real session.",
   "signals": [
     {
       "id": "explicit_correction",

@@ -75,3 +75,56 @@ def test_subagent_and_scripted_sessions_are_skipped(tmp_path: Path) -> None:
     _write(tmp_path, "s1/subagents/agent-1.jsonl", [_user("delegated task")])
     _write(tmp_path, "headless.jsonl", [_user("scripted prompt", promptSource="sdk")])
     assert parse_claude_code(tmp_path) == []
+
+
+def test_other_untyped_rows(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "s2.jsonl",
+        [
+            _user("typed", origin={"kind": "human"}, promptSource="sdk"),
+            _user("side", isSidechain=True),
+            _user("shown only", isVisibleInTranscriptOnly=True),
+            _user("from the system", promptSource="system"),
+            _user("<bash-input>ls</bash-input>"),
+        ],
+    )
+    (session,) = parse_claude_code(tmp_path)
+    assert [t.body for t in session.turns] == ["typed"]
+
+
+def test_unclosed_injected_tags_are_kept_and_quick(tmp_path: Path) -> None:
+    unclosed = "<system-reminder>" * 20000
+    _write(tmp_path, "s3.jsonl", [_user(unclosed + "<pasted_content>x</pasted_content>end")])
+    (session,) = parse_claude_code(tmp_path)
+    assert session.turns[0].body == unclosed + "end"
+
+
+def test_bad_lines_are_reported_but_a_partial_tail_is_not(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / ".claude" / "projects" / "-demo" / "s4.jsonl"
+    path.parent.mkdir(parents=True)
+    good = json.dumps(_user("one\u2028two"), ensure_ascii=False)
+    path.write_text(good + '\n{"type": "us', encoding="utf-8")
+    (session,) = parse_claude_code(tmp_path)
+    assert session.turns[0].body == "one\u2028two"
+    assert capsys.readouterr().err == ""
+    path.write_text("{broken}\n" + good + "\n", encoding="utf-8")
+    parse_claude_code(tmp_path)
+    assert "skipped 1 undecodable line(s)" in capsys.readouterr().err
+
+
+def test_unreadable_transcript_is_reported(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write(tmp_path, "s5.jsonl", [_user("hi")])
+
+    def refuse(*_: object, **__: object) -> str:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "read_text", refuse)
+    assert parse_claude_code(tmp_path) == []
+    err = capsys.readouterr().err
+    assert "cannot read" in err
+    assert "1 transcript(s) with no typed turn" in err

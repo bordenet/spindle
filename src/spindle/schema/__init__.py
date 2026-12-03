@@ -54,6 +54,12 @@ CREATE TABLE IF NOT EXISTS score_findings (
 
 CREATE INDEX IF NOT EXISTS idx_score_findings_session
     ON score_findings (agent, session_id);
+
+CREATE INDEX IF NOT EXISTS idx_score_findings_turn
+    ON score_findings (turn_id);
+
+CREATE INDEX IF NOT EXISTS idx_turns_session
+    ON turns (agent, session_id);
 """
 
 _MIGRATE_V1_TO_V2 = """

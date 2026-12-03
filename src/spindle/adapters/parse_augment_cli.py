@@ -8,30 +8,29 @@ bodies are left out.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 from spindle.adapters.augment import AugmentAdapter
-from spindle.adapters.transcript import TurnLog, block_text
+from spindle.adapters.transcript import (
+    TurnLog,
+    block_text,
+    jsonl_rows,
+    report_skips,
+    strip_skill,
+    tool_result_nodes,
+    warn,
+)
 from spindle.types import Session
 
-_SKILL_OPEN = "<skill name="
-_SKILL_CLOSE = "</skill>"
-
-
-def _typed_text(text: str) -> str:
-    """Drop an expanded skill body, keeping anything the human typed after it."""
-    if not text.lstrip().startswith(_SKILL_OPEN):
-        return text
-    end = text.rfind(_SKILL_CLOSE)
-    if end < 0:
-        return ""
-    return text[end + len(_SKILL_CLOSE) :].strip()
+_AGENT = "augment"
+_UNTYPED = "CLI session(s) with no typed turn"
 
 
 def _add_message(turns: TurnLog, message: dict[str, object]) -> None:
     role = message.get("role")
     if role == "user":
-        turns.add("human", _typed_text(block_text(message.get("content"))))
+        turns.add("human", strip_skill(block_text(message.get("content"))))
     elif role == "assistant":
         turns.add("assistant", block_text(message.get("content")))
     elif role == "toolResult":
@@ -44,21 +43,11 @@ def _add_message(turns: TurnLog, message: dict[str, object]) -> None:
 
 
 def _parse_v2(path: Path) -> Session | None:
-    try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return None
     session_id: str | None = None
     cwd: str | None = None
     updated_at: str | None = None
     turns = TurnLog()
-    for line in lines:
-        try:
-            row = json.loads(line)
-        except json.JSONDecodeError:
-            continue  # a live session can end in a half-written line
-        if not isinstance(row, dict):
-            continue
+    for row in jsonl_rows(path, _AGENT):
         kind = row.get("type")
         stamp = row.get("timestamp")
         if kind == "session":
@@ -79,7 +68,7 @@ def _parse_v2(path: Path) -> Session | None:
     if session_id is None or not turns.has_human():
         return None
     return Session(
-        agent="augment",
+        agent=_AGENT,
         session_id=session_id,
         cwd=cwd,
         source_path=str(path),
@@ -88,22 +77,22 @@ def _parse_v2(path: Path) -> Session | None:
     )
 
 
-def _legacy_cwd(node: dict[str, object]) -> str | None:
-    state = node.get("ide_state_node")
-    if not isinstance(state, dict):
-        return None
-    folders = state.get("workspace_folders")
-    if isinstance(folders, list) and folders and isinstance(folders[0], dict):
-        root = folders[0].get("folder_root")
-        if isinstance(root, str) and root:
-            return root
+def _legacy_cwd(nodes: object) -> str | None:
+    for node in nodes if isinstance(nodes, list) else []:
+        state = node.get("ide_state_node") if isinstance(node, dict) else None
+        folders = state.get("workspace_folders") if isinstance(state, dict) else None
+        if isinstance(folders, list) and folders and isinstance(folders[0], dict):
+            root = folders[0].get("folder_root")
+            if isinstance(root, str) and root:
+                return root
     return None
 
 
 def _parse_legacy(path: Path) -> Session | None:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, ValueError, RecursionError) as error:
+        warn(_AGENT, f"cannot read {path}: {type(error).__name__}")
         return None
     if not isinstance(payload, dict):
         return None
@@ -120,29 +109,17 @@ def _parse_legacy(path: Path) -> Session | None:
         if not isinstance(exchange, dict):
             continue
         nodes = exchange.get("request_nodes")
-        # Tool results answer the previous exchange, so they precede new human text.
-        for node in nodes if isinstance(nodes, list) else []:
-            if not isinstance(node, dict):
-                continue
-            cwd = cwd or _legacy_cwd(node)
-            result = node.get("tool_result_node")
-            if isinstance(result, dict):
-                content = result.get("content")
-                turns.add_tool(
-                    content if isinstance(content, str) else "",
-                    failed=result.get("is_error") is True,
-                )
-        request = exchange.get("request_message")
-        if isinstance(request, str):
-            turns.add("human", _typed_text(request))
-        response = exchange.get("response_text")
-        if isinstance(response, str):
-            turns.add("assistant", response)
+        cwd = cwd or _legacy_cwd(nodes)
+        turns.add_exchange(
+            tool_result_nodes(nodes),
+            exchange.get("request_message"),
+            exchange.get("response_text"),
+        )
     if not turns.has_human():
         return None
     updated = payload.get("modified") or payload.get("created")
     return Session(
-        agent="augment",
+        agent=_AGENT,
         session_id=session_id,
         cwd=cwd,
         source_path=str(path),
@@ -164,11 +141,14 @@ def parse_augment_cli(home: Path) -> list[Session]:
     """
     adapter = AugmentAdapter()
     found: dict[str, Session] = {}
+    skipped: Counter[str] = Counter()
     legacy = adapter.legacy_root(home)
     if legacy.is_dir():
         for path in sorted(legacy.glob("*.json")):
             session = _parse_legacy(path)
-            if session is not None:
+            if session is None:
+                skipped[_UNTYPED] += 1
+            else:
                 found[session.session_id] = session
     current = adapter.sessions_v2_root(home)
     if current.is_dir():
@@ -176,9 +156,11 @@ def parse_augment_cli(home: Path) -> list[Session]:
         for path in sorted(current.glob("*/*.jsonl")):
             session = _parse_v2(path)
             if session is None:
+                skipped[_UNTYPED] += 1
                 continue
             held = newest.get(session.session_id)
             if held is None or _freshness(session) > _freshness(held):
                 newest[session.session_id] = session
         found.update(newest)
+    report_skips(_AGENT, skipped)
     return list(found.values())

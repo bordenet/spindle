@@ -260,3 +260,97 @@ def test_ingest_since_with_zoned_timestamps(tmp_path: Path, since: str, expected
     count = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
     conn.close()
     assert count == expected
+
+
+def test_only_leading_skill_bodies_are_removed(tmp_path: Path) -> None:
+    one = '<skill name="a">\nbody a\n</skill>'
+    two = '<skill name="b">\nbody b\n</skill>'
+    typed = "NO, the </skill> tag is broken"
+    _write_v2(tmp_path, "s1", [_message("user", content=_text(f"{one}\n{two}\n\n{typed}"))])
+    _write_vscode(tmp_path, "ws1", [_exchange("a", 1, message=f"{one}\n\nrun it")])
+    sessions = {s.session_id: s for s in parse_augment(tmp_path)}
+    assert [t.body for t in sessions["s1"].turns] == [typed]
+    assert [t.body for t in sessions["conv-1"].turns] == ["run it"]
+
+
+def test_history_summary_is_not_a_turn(tmp_path: Path) -> None:
+    _write_legacy(tmp_path, "old-1")
+    path = tmp_path / ".augment" / "sessions" / "old-1.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    summary = {"isHistorySummary": True, "exchange": {"request_message": "summary"}}
+    payload["chatHistory"].insert(0, summary)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    (session,) = parse_augment(tmp_path)
+    assert "summary" not in [t.body for t in session.turns]
+
+
+def test_newer_v2_copy_beats_a_longer_older_one(tmp_path: Path) -> None:
+    root = tmp_path / ".augment" / "sessions-v2"
+    long_old = [_message("user", content=_text("a")), _message("user", content=_text("b"))]
+    new = {**_message("user", content=_text("c")), "timestamp": "2026-07-18T10:00:00.000Z"}
+    for name, rows in (("--a--", [new]), ("--z--", long_old)):
+        source = _write_v2(tmp_path, "dup", rows)
+        (root / name).mkdir()
+        source.rename(root / name / source.name)
+    (session,) = parse_augment(tmp_path)
+    assert [t.body for t in session.turns] == ["c"]
+
+
+def test_cli_copy_beats_vscode_copy(tmp_path: Path) -> None:
+    _write_vscode(tmp_path, "ws1", [_exchange("a", 1, message="from the editor")])
+    _write_v2(tmp_path, "conv-1", [_message("user", content=_text("from the cli"))])
+    (session,) = parse_augment(tmp_path)
+    assert [t.body for t in session.turns] == ["from the cli"]
+
+
+def test_vscode_folder_comes_from_the_largest_copy(tmp_path: Path) -> None:
+    _write_vscode(tmp_path, "ws1", [_exchange("a", 1, message="first")])
+    _write_vscode(
+        tmp_path,
+        "ws2",
+        [_exchange("b", 2, message="second"), _exchange("c", 3, message="third")],
+    )
+    larger = AugmentAdapter().vscode_root(tmp_path) / "ws2" / "workspace.json"
+    larger.write_text(json.dumps({"folder": "file:///c%3A/work"}), encoding="utf-8")
+    (session,) = parse_augment(tmp_path)
+    assert session.cwd == "c:/work"
+
+
+def test_vscode_fuller_exchange_wins_in_either_order(tmp_path: Path) -> None:
+    _write_vscode(
+        tmp_path,
+        "ws1",
+        [_exchange("a", 1, message="go", reply="done"), _exchange("b", 1, message="go")],
+    )
+    (session,) = parse_augment(tmp_path)
+    assert [t.body for t in session.turns] == ["go", "done"]
+
+
+def test_vscode_exchanges_without_timestamps_stay_distinct(tmp_path: Path) -> None:
+    items = [_exchange(uuid, 1, message="continue", reply=uuid) for uuid in "abc"]
+    for item in items:
+        del item["timestamp"]
+    _write_vscode(tmp_path, "ws1", items)
+    (session,) = parse_augment(tmp_path)
+    assert [t.body for t in session.turns if t.role == "human"] == ["continue"] * 3
+
+
+def test_corrupt_records_are_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    legacy = tmp_path / ".augment" / "sessions"
+    legacy.mkdir(parents=True)
+    (legacy / "bad.json").write_text("{trunc", encoding="utf-8")
+    _write_vscode(tmp_path, "ws1", [_exchange("a", 1, message="first")])
+    store = AugmentAdapter().vscode_root(tmp_path) / "ws1/Augment.vscode-augment/augment-kv-store"
+    (store / "000002.log").write_bytes(log_file([(9, b"exchange:conv-1:x", b"{nope")]))
+    assert len(parse_augment(tmp_path)) == 1
+    err = capsys.readouterr().err
+    assert "cannot read" in err
+    assert "skipped 1 undecodable record(s)" in err
+
+
+def test_cli_override_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUGMENT_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setenv("AUGGIE_CODING_AGENT_DIR", str(tmp_path / "agent"))
+    adapter = AugmentAdapter()
+    assert adapter.sessions_v2_root(tmp_path).is_relative_to(tmp_path / "agent")
+    assert adapter.legacy_root(tmp_path).is_relative_to(tmp_path / "cache")

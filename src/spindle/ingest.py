@@ -15,6 +15,9 @@ from spindle.types import Session, Turn
 
 _AGENT_BY_NAME = {a.name: a for a in agent_adapters()}
 
+# Raise when parsing or redaction changes what an existing row should hold.
+PARSER_VERSION = "2"
+
 
 def spindle_db_path(home: Path) -> Path:
     return home / ".spindle" / "spindle.db"
@@ -69,9 +72,9 @@ def _redact_session(session: Session) -> Session:
     )
     return Session(
         agent=session.agent,
-        session_id=session.session_id,
-        cwd=None if session.cwd is None else _encodable(session.cwd),
-        source_path=session.source_path,
+        session_id=_encodable(session.session_id),
+        cwd=None if session.cwd is None else redact(_encodable(session.cwd)),
+        source_path=_encodable(session.source_path),
         updated_at=session.updated_at,
         turns=turns,
     )
@@ -123,6 +126,26 @@ def persist_sessions(conn: sqlite3.Connection, sessions: list[Session]) -> int:
     return written
 
 
+def _check_parser_version(conn: sqlite3.Connection, db_path: Path) -> None:
+    """Warn while the database holds rows an earlier version wrote. Deletes nothing."""
+    row = conn.execute("SELECT value FROM schema_meta WHERE key = 'parser_version'").fetchone()
+    if row is not None and row[0] == PARSER_VERSION:
+        return
+    if conn.execute("SELECT 1 FROM sessions LIMIT 1").fetchone() is None:
+        conn.execute(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('parser_version', ?)",
+            (PARSER_VERSION,),
+        )
+        conn.commit()
+        return
+    print(
+        f"spindle ingest: warning: {db_path} has rows from an earlier version. They can "
+        "include sessions that are now skipped, with weaker redaction. To rebuild, remove "
+        "that file and run again; sessions whose source files are gone will not return.",
+        file=sys.stderr,
+    )
+
+
 def ingest_adapter(adapter: Adapter, home: Path) -> tuple[list[Session], str | None]:
     """Return parsed sessions and an optional skip reason."""
     from spindle.adapters import parse as adapter_parse
@@ -149,6 +172,7 @@ def run_ingest(
     db_path = spindle_db_path(home)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = connect(db_path)
+    _check_parser_version(conn, db_path)
 
     total_sessions = 0
     any_parsed = False
