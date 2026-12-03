@@ -35,7 +35,7 @@ is, because it has a new context window in each of those."
 
 [![Watch Mukta's talk on YouTube](https://img.youtube.com/vi/tTcxVv8HHNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=tTcxVv8HHNw)
 
-## What works today (M9, plus Augment ingest)
+## What works today (M10, plus Augment ingest)
 
 M1 adds ingestion; M2 adds scoring; M3 adds proposals; M4 adds `spindle run`;
 M5 adds `spindle report` and wires report into `run`. M6 adds a native parser
@@ -44,12 +44,13 @@ for **legacy local Amp thread JSON** under `~/.local/share/amp/threads` (or
 global `state.vscdb` (`composerData:` / `bubbleId:` in `cursorDiskKV`), alongside
 existing Cursor CLI `agent-transcripts` JSONL. **Hosted ampcode.com threads**
 and **hosted-only Cursor chats with no local DB rows** are out of scope. The
-nightly entry point is ingest → score → propose → report for one `--home`.
-M8 adds `spindle show` to inspect a single finding from the database.
-M9 adds `spindle measure`, a read-only one-shot rate. One task is one ingested
-session. A session counts as one-shot when it has zero `corrective_turn`
-findings. The command prints that share overall and per agent, repo (`cwd`),
-and day. It does not segment tasks inside a session.
+nightly entry point is ingest → score → segment → propose → report for one
+`--home`. M8 adds `spindle show` to inspect a single finding from the database.
+M9 added `spindle measure`. M10 adds `spindle segment`, which splits each
+session into tasks: a new task starts at a non-corrective human turn after the
+agent has already acted in the current task. `spindle measure` reports the
+one-shot rate over those tasks (zero `corrective_turn` findings in the task
+range), overall and per agent, repo (`cwd`), and day.
 Augment is ingested from the Auggie CLI (current and legacy stores) and from
 the VS Code extension's local conversations; see
 [docs/agents/augment.md](docs/agents/augment.md). The Claude Code and Codex
@@ -75,18 +76,20 @@ Shipped:
 - `spindle report`: summary of sessions, turns, finding counts by `signal_kind`,
   and proposal ids under `<home>/.spindle/reports/spindle-summary.md` (default)
   or `.html` with `--format html`; overwrites on each run (idempotent path)
-- `spindle run`: chains ingest, score, propose, and report with the same
-  `--home`, optional repeated `--agent`, optional `--since`, and
+- `spindle run`: chains ingest, score, segment, propose, and report with the
+  same `--home`, optional repeated `--agent`, optional `--since`, and
   `--min-evidence` (default 2); stops on the first failing step
 - `spindle show`: read-only print of one `score_findings` row plus the cited
   turn's role and body (and optional neighbor turns) for a stable
   `finding_id`; stdout only
-- `spindle measure`: read-only one-shot rate on stdout. One task is one
-  ingested session. The rate is sessions with zero `corrective_turn` findings
-  over sessions in the group, per agent, per repo (`cwd`), and per day.
-  `--since YYYY-MM-DD` compares before and on-or-after windows. No number in
-  this repository is a measured rate from a real home
-- SQLite schema: sessions, turns, and `score_findings`
+- `spindle segment`: writes `tasks` rows for each session using the sealed cut
+  rule (non-corrective human turn after agent activity starts a new task)
+- `spindle measure`: read-only task one-shot rate on stdout. A task is
+  one-shot when it has zero `corrective_turn` findings in its turn range.
+  Rates print overall and per agent, repo (`cwd`), and day. `--since
+  YYYY-MM-DD` compares before and on-or-after windows. No number in this
+  repository is a measured rate from a real home
+- SQLite schema: sessions, turns, `score_findings`, `tool_outcomes`, and `tasks`
 - Stdlib redaction before persist
 - Docs for agent store layouts, signal rules, and the ingestion ADR
 - CI: ruff, mypy `--strict` on `src`, pytest, gitleaks over full history
@@ -94,22 +97,25 @@ Shipped:
 Not built yet. These commands exit non-zero and print `not implemented yet`
 (except `apply`, which dry-run refuses to touch agent stores):
 
-- Task segmentation, attribution, clustering
+- Attribution, clustering
 
-Feature expansion is on hold after an inconclusive offline pilot. The next
-step is to verify a recurring correction and test whether a reviewed fix
-prevents it. See [product validation](docs/m0-status.md#product-validation).
+M10 landed under an operator waiver of the feature-expansion hold so both
+Macs can run the same task-segmented measure. Further feature expansion
+stays on hold pending
+[product validation](docs/m0-status.md#product-validation). Next candidate
+after that: attribution of recurring failures across tasks.
 
 ## One-shot rate
 
 The success metric is the one-shot rate: the share of tasks finished with
-zero corrective user turns. For M9, one task is one ingested session. A
-session is one-shot when `spindle score` stored zero `corrective_turn`
-findings for it. `spindle measure` prints that share per agent, per repo
-(`sessions.cwd`), and per day. A corrective turn is a later human turn that
-says the previous attempt was wrong, incomplete, or off-target. Spindle
-labels that turn in M2 (see `docs/signals.md`). No number in this repository
-is a measured one-shot rate from a real home.
+zero corrective user turns. `spindle segment` cuts tasks inside a session; a
+new task starts at a human turn that is not labeled `corrective_turn` and
+that follows assistant or tool activity in the current task. Soft
+continuations without a corrective label still open a new task. A task is
+one-shot when it has zero `corrective_turn` findings in its turn range.
+`spindle measure` prints that share per agent, per repo (`sessions.cwd`),
+and per day. Spindle labels corrective turns in M2 (see `docs/signals.md`).
+No number in this repository is a measured one-shot rate from a real home.
 
 ## Quickstart
 
@@ -206,20 +212,21 @@ exit non-zero with a clear message. `--home` matches other commands.
 | Path | What it is |
 | --- | --- |
 | `src/spindle/adapters/` | `Adapter` protocol, store paths, and ingest parsers |
-| `src/spindle/schema/` | SQLite schema for ingested sessions and score findings |
+| `src/spindle/schema/` | SQLite schema for sessions, turns, findings, outcomes, tasks |
 | `src/spindle/score/` | Frustration signal detection and persist |
+| `src/spindle/segment/` | Task cuts within a session |
 | `src/spindle/propose/` | Proposal artifacts from score findings |
 | `src/spindle/report/` | Local summary reports from DB and proposals |
 | `src/spindle/redact/` | Redaction before persist |
-| `src/spindle/run/` | Ingest → score → propose → report orchestration |
+| `src/spindle/run/` | Ingest → score → segment → propose → report |
 | `src/spindle/show/` | Single-finding display from SQLite |
-| `src/spindle/measure/` | Session one-shot rate from `corrective_turn` findings |
+| `src/spindle/measure/` | Task one-shot rate from segmented tasks |
 | `src/spindle/cli.py` | CLI entry points |
 | `docs/why-not-claude-md.md` | How spindle relates to `CLAUDE.md`, skills, and memories |
 | `docs/adr/0001-ingestion-strategy.md` | Why ingestion is native adapters |
 | `docs/agents/` | Session, memory, and skill paths per agent |
 | `docs/signals.md` | How frustration evidence is allowed to be counted |
-| `docs/milestones/` | M1 through M9 acceptance packets |
+| `docs/milestones/` | M1 through M10 acceptance packets |
 | `docs/cos/` | Embedded Chief-of-Staff kit (from [chief-of-staff](https://github.com/bordenet/chief-of-staff)) |
 | `docs/m0-status.md` | Early milestone checklist |
 

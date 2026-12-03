@@ -24,9 +24,8 @@ def test_doctor_is_read_only_and_reports_each_root(
     assert f"codex\tmissing\t{tmp_path / '.codex' / 'sessions'}" in out
     assert f"codex\tmissing\t{tmp_path / '.codex' / 'archived_sessions'}" in out
     assert f"codex\tmissing\t{tmp_path / '.codex' / 'session_index.jsonl'}" in out
-    vscdb = CursorAdapter().store_roots(tmp_path)[0]
-    assert f"cursor\tmissing\t{vscdb}" in out
-    assert f"cursor\tmissing\t{tmp_path / '.cursor' / 'projects'}" in out
+    for root in CursorAdapter().store_roots(tmp_path):
+        assert f"cursor\tmissing\t{root}" in out
     assert f"grok-build\tmissing\t{tmp_path / '.grok' / 'sessions'}" in out
     assert f"grok-build\tmissing\t{tmp_path / '.grok' / 'grok.db'}" in out
     assert f"amp\tmissing\t{tmp_path / '.local' / 'share' / 'amp' / 'threads'}" in out

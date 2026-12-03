@@ -9,14 +9,14 @@ from spindle.score.run import run_score
 from synthetic_home import materialize_all, materialize_codex
 
 
-def test_schema_includes_findings_and_tool_outcomes(tmp_path: Path) -> None:
+def test_schema_includes_findings_outcomes_and_tasks(tmp_path: Path) -> None:
     conn = connect(tmp_path / "t.db")
-    assert SCHEMA_VERSION == 3
+    assert SCHEMA_VERSION == 4
     tables = {
         row[0]
         for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
     }
-    assert {"score_findings", "tool_outcomes"}.issubset(tables)
+    assert {"score_findings", "tool_outcomes", "tasks"}.issubset(tables)
     conn.close()
 
 
@@ -55,6 +55,18 @@ def test_migrate_v1_database(tmp_path: Path) -> None:
     assert (
         conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='score_findings'"
+        ).fetchone()
+        is not None
+    )
+    assert (
+        conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='tool_outcomes'"
+        ).fetchone()
+        is not None
+    )
+    assert (
+        conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='tasks'"
         ).fetchone()
         is not None
     )

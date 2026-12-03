@@ -1,7 +1,7 @@
 # M10: Task segmentation
 
 **Correlation:** `spindle-m10-segment`
-**Status:** open (packet only; implementation is a later PR)
+**Status:** impl (pending QA PASS + Local Mac proof + merge)
 **Depends on:** M9 merged on `main`
 
 ## Goal
@@ -57,8 +57,9 @@ are **tasks**. Sort rules unchanged from M9.
 
 1. After ingest + score on a synthetic home,
    `uv run spindle segment --home <home>` exits 0, creates/updates a `tasks`
-   table (the next schema version), and is idempotent for unchanged sessions
-   (re-segment replaces that session's tasks; row set stable).
+   table (schema version 4; v3 already shipped `tool_outcomes`), and is
+   idempotent for unchanged sessions (re-segment replaces that session's
+   tasks; row set stable).
 2. A fixture session with: human ask → assistant → human ask (non-corrective)
    → assistant yields **two** tasks. The same shape with a middle human turn
    that score labels `corrective_turn` yields **one** task.

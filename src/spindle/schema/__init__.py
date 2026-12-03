@@ -1,11 +1,12 @@
-"""SQLite schema for ingested sessions and turns."""
+"""SQLite schema for ingested sessions, turns, findings, outcomes, and tasks."""
 
 from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
+
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -60,6 +61,18 @@ CREATE TABLE IF NOT EXISTS tool_outcomes (
     poll_target TEXT
 );
 
+CREATE TABLE IF NOT EXISTS tasks (
+    task_id TEXT PRIMARY KEY,
+    agent TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    task_index INTEGER NOT NULL,
+    start_seq INTEGER NOT NULL,
+    end_seq INTEGER NOT NULL,
+    FOREIGN KEY (agent, session_id) REFERENCES sessions (agent, session_id)
+        ON DELETE CASCADE,
+    UNIQUE (agent, session_id, task_index)
+);
+
 CREATE INDEX IF NOT EXISTS idx_score_findings_session
     ON score_findings (agent, session_id);
 
@@ -68,14 +81,18 @@ CREATE INDEX IF NOT EXISTS idx_score_findings_turn
 
 CREATE INDEX IF NOT EXISTS idx_turns_session
     ON turns (agent, session_id);
+
+CREATE INDEX IF NOT EXISTS idx_tasks_session
+    ON tasks (agent, session_id);
 """
 
 
 def _migrate(db: sqlite3.Connection, stored: int) -> None:
     if stored == SCHEMA_VERSION:
         return
-    if stored in (1, 2):
-        # The DDL creates the added tables without changing existing turns or findings.
+    if stored in (1, 2, 3):
+        # _DDL CREATE IF NOT EXISTS adds tool_outcomes / tasks without rewriting
+        # existing turns or findings.
         db.execute(
             "UPDATE schema_meta SET value = ? WHERE key = 'version'",
             (str(SCHEMA_VERSION),),

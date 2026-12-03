@@ -1,4 +1,4 @@
-"""Tests for spindle run (ingest → score → propose)."""
+"""Tests for spindle run (ingest → score → segment → propose → report)."""
 
 import subprocess
 import sys
@@ -33,6 +33,15 @@ def _count_findings(home: Path) -> int:
         conn.close()
 
 
+def _count_tasks(home: Path) -> int:
+    conn = connect(spindle_db_path(home))
+    try:
+        row = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()
+        return int(row[0]) if row else 0
+    finally:
+        conn.close()
+
+
 def test_run_happy_path_synthetic_home(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     materialize_all(tmp_path)
     assert main(["run", "--home", str(tmp_path)]) == 0
@@ -41,6 +50,7 @@ def test_run_happy_path_synthetic_home(tmp_path: Path, capsys: pytest.CaptureFix
     assert spindle_db_path(tmp_path).is_file()
     assert _count_sessions(tmp_path) > 0
     assert _count_findings(tmp_path) > 0
+    assert _count_tasks(tmp_path) > 0
     proposals = list(proposals_dir(tmp_path).glob("prop-*.md"))
     assert proposals
     assert report_path(tmp_path, format="md").is_file()

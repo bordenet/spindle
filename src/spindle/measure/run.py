@@ -1,4 +1,4 @@
-"""Read-only one-shot rate from scored sessions."""
+"""Read-only one-shot rate from segmented tasks."""
 
 from __future__ import annotations
 
@@ -9,16 +9,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from spindle.ingest import spindle_db_path
+from spindle.schema import connect
 
 _SINCE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _DAY_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
-_HEADER = "one_shot_rate: session = one ingested session; corrective = signal_kind corrective_turn"
+_HEADER = (
+    "one_shot_rate: task = segmented task within a session; "
+    "corrective = signal_kind corrective_turn"
+)
 _UNDATED = "(undated)"
 _UNKNOWN = "(unknown)"
 
 
 @dataclass(frozen=True, slots=True)
-class SessionRate:
+class TaskRate:
     agent: str
     repo: str
     day: str
@@ -27,7 +31,7 @@ class SessionRate:
 
 def _rate(one_shot: int, total: int) -> str:
     if total == 0:
-        return "n/a (0 sessions)"
+        return "n/a (0 tasks)"
     return f"{one_shot}/{total} ({one_shot / total:.3f})"
 
 
@@ -46,18 +50,18 @@ def _day(updated_at: str | None) -> str:
     return match.group(1)
 
 
-def _one_shot_count(group: list[SessionRate]) -> int:
+def _one_shot_count(group: list[TaskRate]) -> int:
     return sum(1 for row in group if row.one_shot)
 
 
-def _group_lines(sessions: list[SessionRate]) -> list[str]:
-    lines = [f"overall: {_rate(_one_shot_count(sessions), len(sessions))}"]
-    if not sessions:
+def _group_lines(tasks: list[TaskRate]) -> list[str]:
+    lines = [f"overall: {_rate(_one_shot_count(tasks), len(tasks))}"]
+    if not tasks:
         return lines
-    by_agent: dict[str, list[SessionRate]] = {}
-    by_repo: dict[str, list[SessionRate]] = {}
-    by_day: dict[str, list[SessionRate]] = {}
-    for row in sessions:
+    by_agent: dict[str, list[TaskRate]] = {}
+    by_repo: dict[str, list[TaskRate]] = {}
+    by_day: dict[str, list[TaskRate]] = {}
+    for row in tasks:
         by_agent.setdefault(row.agent, []).append(row)
         by_repo.setdefault(row.repo, []).append(row)
         by_day.setdefault(row.day, []).append(row)
@@ -73,14 +77,14 @@ def _group_lines(sessions: list[SessionRate]) -> list[str]:
     return lines
 
 
-def format_measure(sessions: list[SessionRate], since: str | None) -> str:
-    """Render the sealed one-shot report for *sessions*."""
+def format_measure(tasks: list[TaskRate], since: str | None) -> str:
+    """Render the sealed one-shot report for *tasks*."""
     lines = [_HEADER]
     if since is None:
-        lines.extend(_group_lines(sessions))
+        lines.extend(_group_lines(tasks))
     else:
-        dated = [row for row in sessions if row.day != _UNDATED]
-        undated = [row for row in sessions if row.day == _UNDATED]
+        dated = [row for row in tasks if row.day != _UNDATED]
+        undated = [row for row in tasks if row.day == _UNDATED]
         before = [row for row in dated if row.day < since]
         on_or_after = [row for row in dated if row.day >= since]
         lines.append(f"window: before {since}")
@@ -93,40 +97,58 @@ def format_measure(sessions: list[SessionRate], since: str | None) -> str:
     return "\n".join(lines)
 
 
-def _load(conn: sqlite3.Connection) -> list[SessionRate]:
-    corrective = {
-        (str(agent), str(session_id))
-        for agent, session_id in conn.execute(
+def _load(conn: sqlite3.Connection) -> list[TaskRate]:
+    corrective_turns = {
+        (str(agent), str(session_id), str(turn_id))
+        for agent, session_id, turn_id in conn.execute(
             """
-            SELECT DISTINCT agent, session_id
+            SELECT agent, session_id, turn_id
             FROM score_findings
             WHERE signal_kind = 'corrective_turn'
             """
         )
     }
+    turn_seqs = {
+        (str(agent), str(session_id), str(turn_id)): int(seq)
+        for agent, session_id, turn_id, seq in conn.execute(
+            "SELECT agent, session_id, turn_id, seq FROM turns"
+        )
+    }
     rows = conn.execute(
         """
-        SELECT agent, session_id, cwd, updated_at
-        FROM sessions
-        ORDER BY agent, session_id
+        SELECT t.agent, t.session_id, t.start_seq, t.end_seq, s.cwd, s.updated_at
+        FROM tasks AS t
+        JOIN sessions AS s
+          ON s.agent = t.agent AND s.session_id = t.session_id
+        ORDER BY t.agent, t.session_id, t.task_index
         """
     ).fetchall()
-    loaded: list[SessionRate] = []
-    for agent, session_id, cwd, updated_at in rows:
-        key = (str(agent), str(session_id))
+    loaded: list[TaskRate] = []
+    for agent, session_id, start_seq, end_seq, cwd, updated_at in rows:
+        agent_s = str(agent)
+        session_s = str(session_id)
+        start = int(start_seq)
+        end = int(end_seq)
+        has_corrective = False
+        for (a, sid, turn_id), seq in turn_seqs.items():
+            if a != agent_s or sid != session_s:
+                continue
+            if start <= seq <= end and (a, sid, turn_id) in corrective_turns:
+                has_corrective = True
+                break
         loaded.append(
-            SessionRate(
-                agent=str(agent),
+            TaskRate(
+                agent=agent_s,
                 repo=_repo(None if cwd is None else str(cwd)),
                 day=_day(None if updated_at is None else str(updated_at)),
-                one_shot=key not in corrective,
+                one_shot=not has_corrective,
             )
         )
     return loaded
 
 
 def run_measure(home: Path, since: str | None = None) -> int:
-    """Print the one-shot rate for *home*. Read-only."""
+    """Print the task one-shot rate for *home*. Read-only."""
     if since is not None and _SINCE_RE.fullmatch(since) is None:
         print("spindle measure: --since must be YYYY-MM-DD", file=sys.stderr)
         return 1
@@ -137,10 +159,10 @@ def run_measure(home: Path, since: str | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
+    conn = connect(db_path)
     try:
-        sessions = _load(conn)
+        tasks = _load(conn)
     finally:
         conn.close()
-    sys.stdout.write(format_measure(sessions, since))
+    sys.stdout.write(format_measure(tasks, since))
     return 0

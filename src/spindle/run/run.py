@@ -1,4 +1,4 @@
-"""Chain ingest, score, propose, and report for one home directory."""
+"""Chain ingest, score, segment, propose, and report for one home directory."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from spindle.ingest import run_ingest
 from spindle.propose.run import run_propose
 from spindle.report.run import run_report
 from spindle.score.run import run_score
+from spindle.segment.run import run_segment
 
 
 def run_pipeline(
@@ -17,12 +18,16 @@ def run_pipeline(
     since: str | None = None,
     min_evidence: int = 2,
 ) -> int:
-    """Run all four steps, stopping on the first non-zero exit."""
+    """Run ingest → score → segment → propose → report. Stop on first failure."""
     code = run_ingest(home, agents=agents, since=since)
     if code != 0:
         return code
 
     code = run_score(home)
+    if code != 0:
+        return code
+
+    code = run_segment(home)
     if code != 0:
         return code
 

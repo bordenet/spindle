@@ -1,6 +1,5 @@
-"""Split a session into tasks. Not implemented in M0."""
+"""Split a session into tasks."""
 
+from spindle.segment.run import run_segment, segment_turns
 
-def segment(session: object) -> list[object]:
-    del session
-    raise NotImplementedError("not implemented yet")
+__all__ = ("run_segment", "segment_turns")
