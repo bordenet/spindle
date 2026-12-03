@@ -1,7 +1,7 @@
 # M10: Task segmentation
 
 **Correlation:** `spindle-m10-segment`
-**Status:** impl (pending QA PASS + Local Mac proof + merge)
+**Status:** done (merged `#40`, CI PASS + Local Mac proof on `147fc3f`)
 **Depends on:** M9 merged on `main`
 
 ## Goal
