@@ -1,7 +1,7 @@
 # Project status
 
-The repository is **public**. M0 through M9 are on `main`. M10 implementation
-is landing under an operator waiver of the feature-expansion hold.
+The repository is **public**. M0 through M10 are on `main`. M10 landed under
+an operator waiver of the feature-expansion hold.
 
 ## Product validation
 
@@ -27,13 +27,15 @@ Resume further feature expansion when both checks pass:
    conditions. The instruction reduces repeat corrections and preserves
    independently verified task completion.
 
-## M10 (segment) — implementation (pending merge closeout)
+## M10 (segment) — done on `main`
 
 - `spindle segment` writes `tasks` (schema v4); `measure` uses task one-shot rates.
 - `spindle run` is ingest → score → segment → propose → report.
-- Acceptance packet: `docs/milestones/m10-segment.md`.
+- Merged `#40` after CI PASS on `147fc3f` and Local Mac proof (`segment` /
+  `measure` on `~`).
+- No measured rate from a real home is stored in this repository.
 - Operator waived the feature-expansion hold for this milestone only.
-- CoS marks **done** after merge + Local Mac proof already collected.
+- Acceptance packet: `docs/milestones/m10-segment.md`.
 
 ## M9 (measure) — done on `main`
 

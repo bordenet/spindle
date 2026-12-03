@@ -59,11 +59,12 @@ and QA has a PASS table for that milestone's acceptance criteria.
 | M7 | Cursor IDE `state.vscdb` composer ingest (CLI transcripts already ship) | **done** on `main` (`#28`) |
 | M8 | `spindle show` prints one finding (+ turn context) from SQLite | **done** on `main` (`#31`) |
 | M9 | `spindle measure` reports session one-shot rate (per agent, repo, day) | **done** on `main` (`#34`) |
-| M10 | Task segmentation; `measure` uses task one-shot rate | **impl** (pending QA + Local proof) |
+| M10 | Task segmentation; `measure` uses task one-shot rate | **done** on `main` (`#40`) |
 
 Packet definitions live in `docs/milestones/`. Do not reopen sealed milestones
-without a fresh acceptance change. M10 implementation lands only after QA
-PASS + Local Mac proof + merge. README tracks the highest merged milestone.
+without a fresh acceptance change. M10 closed under an operator waiver of the
+feature-expansion hold. Further expansion stays held for product validation.
+README tracks the highest merged milestone.
 
 ### Spindle placement
 
