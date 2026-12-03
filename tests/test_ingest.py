@@ -165,12 +165,13 @@ def test_cwd_is_redacted_and_odd_ids_persist(tmp_path: Path) -> None:
         session_id="a\udfe2",
         cwd=f"/Users/example/{token}",
         source_path="/Users/example/s\udce9",
-        updated_at=None,
+        updated_at="2026-07-17\ud800",
         turns=(Turn(seq=0, role="human", body="hi"),),
     )
     assert persist_sessions(conn, [session]) == 1
-    cwd = conn.execute("SELECT cwd FROM sessions").fetchone()[0]
+    cwd, updated_at = conn.execute("SELECT cwd, updated_at FROM sessions").fetchone()
     assert token not in cwd
+    assert updated_at == "2026-07-17?"
     conn.close()
 
 

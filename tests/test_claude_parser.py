@@ -42,6 +42,8 @@ def test_only_typed_text_is_human_and_tool_results_are_kept(tmp_path: Path) -> N
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "Sure."}]}},
             _user(failed),
             _user(passed),
+            {"type": "tool-output", "content": "legacy output"},
+            {"type": "tool_result", "tool_result": {"is_error": True, "content": "legacy error"}},
             _user("hook text", isMeta=True),
             _user("summary so far", isCompactSummary=True),
             _user("<task-notification>done</task-notification>", origin={"kind": "task"}),
@@ -64,6 +66,8 @@ def test_only_typed_text_is_human_and_tool_results_are_kept(tmp_path: Path) -> N
         ("assistant", "Sure."),
         ("tool", "error: no widget"),
         ("tool", "ok"),
+        ("tool", "legacy output"),
+        ("tool", "error: legacy error"),
         ("human", "on the demo"),
         ("human", "read  please"),
     ]

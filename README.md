@@ -108,20 +108,21 @@ is a measured one-shot rate from a real home.
 
 ## Quickstart
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+On macOS or Linux, clone the repo and run the installer. It uses [uv](https://docs.astral.sh/uv/)
+to set up Python 3.12 and Spindle. If uv is missing, the script uses `curl` to
+install it in the checkout. The first install may need internet access.
 
 ```sh
 git clone https://github.com/bordenet/spindle.git
 cd spindle
-uv sync --group dev
-uv run spindle doctor
-uv run spindle run --home ~
-# or step by step:
-uv run spindle ingest
-uv run spindle score
-uv run spindle propose
-uv run spindle report
+./install.sh
 ```
+
+Run `./install.sh --agent augment` to ingest only Augment sessions, including
+Auggie CLI logs. Scoring, proposals, and reports use every session already in
+the selected `.spindle` database. The summary is written to
+`~/.spindle/reports/spindle-summary.md` and proposals go in `~/.spindle/proposals/`.
+Sessions with zero findings still produce a report. Run `./install.sh --help` for options.
 
 `spindle doctor` checks whether the usual Claude Code, Codex, Cursor, Grok
 Build, Amp, and Augment store paths exist under your home directory. It does not

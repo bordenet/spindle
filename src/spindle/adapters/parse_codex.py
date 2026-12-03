@@ -3,8 +3,8 @@
 What a person typed is recorded as an ``item_completed`` ``UserMessage`` event
 in current rollouts, as ``user_message`` in earlier ones, and only as a
 ``response_item`` user message otherwise. The most reliable source in a file is
-used; a lesser one counts only for turns recorded before it that it does not
-repeat, as when an older session is resumed by a newer Codex.
+used, along with preceding turns in older formats, as when an older session
+is resumed by a newer Codex. Adjacent mirrors at the transition count once.
 Subagent rollouts and sessions with no typed turn are skipped.
 """
 
@@ -63,11 +63,15 @@ def _failed(chunk: str) -> bool:
     return (isinstance(code, int) and code != 0) or payload.get("isError") is True
 
 
+def _message_text(content: object) -> str:
+    return block_text(content, *_TEXT_BLOCKS, fallback_to_content=True)
+
+
 def _tool_record(output: object) -> _Record:
     if isinstance(output, str):
         chunks = [output]
     elif isinstance(output, list):
-        chunks = [block_text([block], *_TEXT_BLOCKS) for block in output]
+        chunks = [_message_text([block]) for block in output]
     else:
         chunks = []
     body = "\n".join(chunk for chunk in chunks if chunk)
@@ -91,7 +95,7 @@ def _typed_blocks(content: object) -> str:
     if isinstance(content, str):
         return "" if _is_injected(content) else content
     blocks = content if isinstance(content, list) else []
-    texts = (block_text([block], *_TEXT_BLOCKS) for block in blocks)
+    texts = (_message_text([block]) for block in blocks)
     return "\n".join(text for text in texts if text and not _is_injected(text))
 
 
@@ -106,7 +110,7 @@ def _record(kind: object, payload: dict[str, Any]) -> _Record | None:
             and isinstance(item, dict)
             and item.get("type") == "UserMessage"
         ):
-            text = block_text(item.get("content"), *_TEXT_BLOCKS)
+            text = _message_text(item.get("content"))
             return _ITEM, "human", _answers(text), False
         return None
     if kind != "response_item":
@@ -116,7 +120,7 @@ def _record(kind: object, payload: dict[str, Any]) -> _Record | None:
     if inner != "message":
         return None
     if payload.get("role") == "assistant":
-        return None, "assistant", block_text(payload.get("content"), *_TEXT_BLOCKS), False
+        return None, "assistant", _message_text(payload.get("content")), False
     if payload.get("role") == "user":
         return _RESPONSE, "human", _answers(_typed_blocks(payload.get("content"))), False
     return None
@@ -127,11 +131,27 @@ def _is_subagent(meta: dict[str, Any]) -> bool:
     return isinstance(source, dict) and "subagent" in source
 
 
+def _preceding_echoes(records: list[_Record], first: int) -> set[int]:
+    """Find adjacent mirrors of the first turn in a more reliable format."""
+    body = records[first][2].strip()
+    echoes: set[int] = set()
+    sources: set[int] = set()
+    for index in range(first - 1, -1, -1):
+        source, _, prior, failed = records[index]
+        if not prior.strip() and not failed:
+            continue
+        if source is None or source in sources or body != prior.strip():
+            break
+        echoes.add(index)
+        sources.add(source)
+    return echoes
+
+
 def _human_rows(records: list[_Record], candidates: Iterable[int]) -> set[int]:
     """Which of the candidate human records to keep.
 
-    All of the most reliable source, plus lesser records that come before it and
-    do not repeat one of its bodies. Those are sorted out the same way.
+    All of the most reliable source, plus preceding turns from older formats.
+    An echo next to the first turn in the newer format counts only once.
     """
     remaining = list(candidates)
     kept: set[int] = set()
@@ -139,17 +159,9 @@ def _human_rows(records: list[_Record], candidates: Iterable[int]) -> set[int]:
         best = min(source for index in remaining if (source := records[index][0]) is not None)
         chosen = [index for index in remaining if records[index][0] == best]
         kept.update(chosen)
-        repeats = Counter(records[index][2].strip() for index in chosen)
-        earlier: list[int] = []
-        for index in remaining:
-            if index >= chosen[0]:
-                break
-            body = records[index][2].strip()
-            if repeats[body]:
-                repeats[body] -= 1
-            else:
-                earlier.append(index)
-        remaining = earlier
+        first = chosen[0]
+        echoes = _preceding_echoes(records, first)
+        remaining = [index for index in remaining if index < first and index not in echoes]
     return kept
 
 

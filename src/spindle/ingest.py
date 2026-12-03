@@ -75,7 +75,7 @@ def _redact_session(session: Session) -> Session:
         session_id=_encodable(session.session_id),
         cwd=None if session.cwd is None else redact(_encodable(session.cwd)),
         source_path=_encodable(session.source_path),
-        updated_at=session.updated_at,
+        updated_at=None if session.updated_at is None else _encodable(session.updated_at),
         turns=turns,
     )
 

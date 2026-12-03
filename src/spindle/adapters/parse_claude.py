@@ -92,6 +92,12 @@ def _parse_file(path: Path) -> Session | None:
             _add_user(turns, row, content)
         elif kind == "assistant":
             turns.add("assistant", block_text(content))
+        elif kind in ("tool_result", "tool-output"):
+            nested = row.get("tool_result")
+            result = nested if isinstance(nested, dict) else {}
+            body = block_text(row.get("content") or result.get("content"))
+            failed = row.get("is_error") is True or result.get("is_error") is True
+            turns.add_tool(body, failed=failed)
         else:
             continue
         if isinstance(row.get("timestamp"), str):

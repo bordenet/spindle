@@ -27,6 +27,7 @@ from spindle.types import Session
 _STORE = ("Augment.vscode-augment", "augment-kv-store")
 
 Exchange = dict[str, Any]
+Entry = tuple[bytes, Exchange]
 
 
 def _folder_path(workspace: Path) -> str | None:
@@ -46,10 +47,10 @@ def _text(exchange: Exchange, key: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _identity(exchange: Exchange) -> tuple[str, str, tuple[str, ...]]:
+def _identity(key: bytes, exchange: Exchange) -> tuple[str | bytes, str, tuple[str, ...]]:
     tools = tuple(str(result.get("tool_use_id")) for result in _tool_results(exchange))
     # Without a timestamp nothing shows two records to be one exchange.
-    stamp = _text(exchange, "timestamp") or "uuid:" + _text(exchange, "uuid")
+    stamp = _text(exchange, "timestamp") or key
     return stamp, _text(exchange, "request_message"), tools
 
 
@@ -61,12 +62,14 @@ def _fullness(exchange: Exchange) -> tuple[bool, bool, bool]:
     )
 
 
-def _turns(exchanges: Iterable[Exchange]) -> TurnLog:
-    kept: dict[tuple[str, str, tuple[str, ...]], Exchange] = {}
-    for exchange in sorted(exchanges, key=lambda e: (_text(e, "timestamp"), _text(e, "uuid"))):
+def _turns(entries: Iterable[Entry]) -> TurnLog:
+    kept: dict[tuple[str | bytes, str, tuple[str, ...]], Exchange] = {}
+    for store_key, exchange in sorted(
+        entries, key=lambda entry: (_text(entry[1], "timestamp"), entry[0])
+    ):
         if exchange.get("chat_item_type"):
             continue
-        key = _identity(exchange)
+        key = _identity(store_key, exchange)
         held = kept.get(key)
         if held is None or _fullness(exchange) > _fullness(held):
             kept[key] = exchange
@@ -85,13 +88,13 @@ def _turns(exchanges: Iterable[Exchange]) -> TurnLog:
     return turns
 
 
-def _load(store: Path) -> dict[str, list[Exchange]]:
+def _load(store: Path) -> dict[str, list[Entry]]:
     values, problems = read_store(store, b"exchange:")
     for problem in problems:
         warn("augment", f"partly unreadable {store}: {problem}")
-    conversations: dict[str, list[Exchange]] = {}
+    conversations: dict[str, list[Entry]] = {}
     undecodable = 0
-    for value in values.values():
+    for key, value in values.items():
         try:
             exchange = json.loads(value)
         except (ValueError, RecursionError):
@@ -101,7 +104,7 @@ def _load(store: Path) -> dict[str, list[Exchange]]:
             continue
         conversation = exchange.get("conversationId")
         if isinstance(conversation, str) and conversation:
-            conversations.setdefault(conversation, []).append(exchange)
+            conversations.setdefault(conversation, []).append((key, exchange))
     if undecodable:
         warn("augment", f"skipped {undecodable} undecodable record(s) in {store}")
     return conversations
@@ -112,7 +115,7 @@ def parse_augment_vscode(home: Path) -> list[Session]:
     if not root.is_dir():
         return []
     # conversation id -> (exchanges, store, cwd) per workspace that holds it
-    found: dict[str, list[tuple[list[Exchange], Path, str | None]]] = {}
+    found: dict[str, list[tuple[list[Entry], Path, str | None]]] = {}
     for store in sorted(root.glob("/".join(("*", *_STORE)))):
         cwd = _folder_path(store.parent.parent)
         for conversation, exchanges in _load(store).items():
@@ -126,7 +129,7 @@ def parse_augment_vscode(home: Path) -> list[Session]:
         if not turns.has_human():
             untyped += 1
             continue
-        stamps = [_text(exchange, "timestamp") for exchange in merged]
+        stamps = [_text(exchange, "timestamp") for _, exchange in merged]
         sessions.append(
             Session(
                 agent="augment",

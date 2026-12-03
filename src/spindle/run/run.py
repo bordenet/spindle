@@ -1,4 +1,4 @@
-"""Chain ingest, score, and propose for one home directory."""
+"""Chain ingest, score, propose, and report for one home directory."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def run_pipeline(
     since: str | None = None,
     min_evidence: int = 2,
 ) -> int:
-    """Run ingest, then score, then propose. Stop on the first non-zero exit."""
+    """Run all four steps, stopping on the first non-zero exit."""
     code = run_ingest(home, agents=agents, since=since)
     if code != 0:
         return code
@@ -26,7 +26,7 @@ def run_pipeline(
     if code != 0:
         return code
 
-    code = run_propose(home, min_evidence=min_evidence)
+    code = run_propose(home, min_evidence=min_evidence, allow_empty=True)
     if code != 0:
         return code
 

@@ -96,10 +96,6 @@ def test_run_short_circuit_skips_report(tmp_path: Path, monkeypatch: pytest.Monk
 
     monkeypatch.setattr("spindle.run.run.run_report", fail_report)
 
-    def ok_propose(home: Path, *, min_evidence: int = 2) -> int:
-        return run_propose(home, min_evidence=min_evidence)
-
-    monkeypatch.setattr("spindle.run.run.run_propose", ok_propose)
     assert run_pipeline(tmp_path) == 4
     assert not report_path(tmp_path, format="md").exists()
 

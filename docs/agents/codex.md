@@ -53,9 +53,9 @@ drop was observed in deja-vu, not assumed.
 **Observed** on a macOS store.
 
 - Typed text comes from `item_completed` `UserMessage` events, else
-  `user_message` events, else `response_item` user messages. A lesser source
-  counts only for turns recorded before the better one begins that it does not
-  repeat, as when an older session is resumed by a newer Codex.
+  `user_message` events, else `response_item` user messages. Older formats
+  can supply turns before the newer format begins, as when an older session is
+  resumed. Matching records next to the transition count once.
 - In `response_item` messages, a block that is a lone tag, a wrapped
   `<name>...</name>` pair or an `AGENTS.md` header is injected context.
 - The first `session_meta` row names the file's thread. Subagent rollouts

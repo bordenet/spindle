@@ -123,6 +123,8 @@ def _humans(home: Path) -> list[str]:
         # An older session resumed under a newer Codex.
         ([_event("old 1"), _event("old 2"), _item("new")], ["old 1", "old 2", "new"]),
         ([_said("user", "oldest"), _event("newer")], ["oldest", "newer"]),
+        ([_event("go"), _said("assistant", "Working."), _item("go")], ["go", "go"]),
+        ([_event("go"), _event("go"), _item("go")], ["go", "go"]),
         (
             [
                 _said("user", "old"),
@@ -165,6 +167,25 @@ def test_fallback_keeps_messages_that_start_with_a_tag(tmp_path: Path) -> None:
         ],
     )
     assert _humans(tmp_path) == ["<div> does not render, fix it", "what is wrong here"]
+
+
+def test_legacy_codex_output_content_field(tmp_path: Path) -> None:
+    _write(
+        tmp_path,
+        "legacy",
+        [
+            _meta("legacy"),
+            _event("go"),
+            _row(
+                "response_item",
+                type="message",
+                role="assistant",
+                content=[{"type": "output_text", "content": "Working."}],
+            ),
+        ],
+    )
+    (session,) = parse_codex(tmp_path)
+    assert [t.body for t in session.turns] == ["go", "Working."]
 
 
 def test_error_flag_and_oversized_numbers(tmp_path: Path) -> None:

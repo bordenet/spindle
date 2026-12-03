@@ -140,7 +140,7 @@ def strip_skill(text: str) -> str:
     return text
 
 
-def block_text(content: object, *kinds: str) -> str:
+def block_text(content: object, *kinds: str, fallback_to_content: bool = False) -> str:
     """Join the text of a string, or of content blocks whose type is in *kinds*."""
     if isinstance(content, str):
         return content
@@ -151,6 +151,8 @@ def block_text(content: object, *kinds: str) -> str:
     for block in content:
         if isinstance(block, dict) and block.get("type") in wanted:
             text = block.get("text")
+            if fallback_to_content and not text:
+                text = block.get("content")
             if isinstance(text, str) and text:
                 parts.append(text)
     return "\n".join(parts)

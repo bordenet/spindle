@@ -335,6 +335,26 @@ def test_vscode_exchanges_without_timestamps_stay_distinct(tmp_path: Path) -> No
     assert [t.body for t in session.turns if t.role == "human"] == ["continue"] * 3
 
 
+def test_vscode_undated_exchanges_without_uuid_use_the_store_key(tmp_path: Path) -> None:
+    store = AugmentAdapter().vscode_root(tmp_path) / "ws1/Augment.vscode-augment/augment-kv-store"
+    store.mkdir(parents=True)
+    writes = []
+    for number, reply in enumerate(["first reply", "second reply"], start=1):
+        item = _exchange(str(number), 1, message="continue", reply=reply)
+        del item["timestamp"]
+        del item["uuid"]
+        key = f"exchange:conv-1:{number}".encode()
+        writes.append((number, key, json.dumps(item).encode()))
+    (store / "000001.log").write_bytes(log_file(writes))
+    (session,) = parse_augment(tmp_path)
+    assert [t.body for t in session.turns] == [
+        "continue",
+        "first reply",
+        "continue",
+        "second reply",
+    ]
+
+
 def test_corrupt_records_are_reported(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     legacy = tmp_path / ".augment" / "sessions"
     legacy.mkdir(parents=True)
