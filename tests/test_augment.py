@@ -335,6 +335,28 @@ def test_vscode_exchanges_without_timestamps_stay_distinct(tmp_path: Path) -> No
     assert [t.body for t in session.turns if t.role == "human"] == ["continue"] * 3
 
 
+def test_vscode_links_tool_outcomes_to_recorded_calls(tmp_path: Path) -> None:
+    calls = [
+        {"tool_use": {"tool_use_id": "shell", "tool_name": "launch-process"}},
+        {"tool_use": {"tool_use_id": "file", "tool_name": "view"}},
+    ]
+    content = "Here are the results from executing the command.\n<return-code>7</return-code>"
+    _write_vscode(
+        tmp_path,
+        "ws1",
+        [
+            _exchange("a", 1, message="run the build", response_nodes=calls),
+            _exchange("b", 2, tool=("shell", content, False)),
+            _exchange("c", 3, tool=("file", content, False)),
+        ],
+    )
+    (session,) = parse_augment(tmp_path)
+    shell, view = [t.tool_result for t in session.turns if t.role == "tool"]
+    assert shell is not None and view is not None
+    assert (shell.name, shell.status, shell.exit_code) == ("launch-process", "failure", 7)
+    assert (view.name, view.status, view.exit_code) == ("view", "success", None)
+
+
 def test_vscode_undated_exchanges_without_uuid_use_the_store_key(tmp_path: Path) -> None:
     store = AugmentAdapter().vscode_root(tmp_path) / "ws1/Augment.vscode-augment/augment-kv-store"
     store.mkdir(parents=True)

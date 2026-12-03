@@ -64,8 +64,8 @@ Shipped:
   CLI agent-transcripts, Cursor IDE `state.vscdb` composer bubbles, legacy
   local Amp thread files (one JSON per thread), and Augment (Auggie CLI and
   VS Code extension)
-- `spindle score`: deterministic frustration-signal labels on ingested human
-  and tool turns, stored in SQLite with stable ids (session + turn + class)
+- `spindle score`: deterministic signals from recorded tool outcomes and human
+  feedback across turns, stored in SQLite with stable ids (session + turn + class)
 - `spindle propose`: reviewable `.md` and `.diff` artifacts under
   `<home>/.spindle/proposals/`, grouped by recurring `signal_kind`, citing
   `score_findings` (never writes agent memory or skill files)
@@ -140,9 +140,11 @@ files are gone will not come back. Proposals and reports already written under
 `~/.spindle` are separate files.
 
 `spindle score` reads the spindle database under `--home` (default: your home),
-labels explicit, behavioral, outcome, and corrective evidence on ingested turns,
-and writes `score_findings`. Re-running score replaces findings for the whole
-database (idempotent).
+uses recorded tool outcomes and nearby human turns, and writes `score_findings`.
+Re-running score replaces findings for the whole database. Existing databases
+upgrade in place. Re-ingest available sessions to recover tool outcomes from the
+source logs. Missing outcomes stay unknown. One-shot rates across scorer versions
+reflect the changed detection rules.
 
 `spindle propose` reads `score_findings`, groups by `signal_kind`, and writes
 paired `{proposal_id}.md` and `{proposal_id}.diff` files under

@@ -9,9 +9,10 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from spindle.types import Turn, TurnRole
+from spindle.adapters.augment_tools import augment_result
+from spindle.types import ToolResult, Turn, TurnRole
 
-# ``spindle score`` recognizes this prefix as a tool error.
+# Preserve the visible prefix on tool failures for transcript review.
 ERROR_PREFIX = "error: "
 
 _SKILL_OPEN = "<skill name="
@@ -87,17 +88,24 @@ class TurnLog:
         if body.strip():
             self.items.append(Turn(seq=len(self.items), role=role, body=body))
 
-    def add_tool(self, body: str, *, failed: bool) -> None:
+    def add_tool(self, body: str, *, failed: bool | None, result: ToolResult | None = None) -> None:
         """A tool result. One the agent marked failed gets an ``error:`` prefix."""
         if failed:
             body = ERROR_PREFIX + (body.strip() or "tool call failed")
-        self.add("tool", body)
+        outcome = result or ToolResult.from_fields(is_error=failed)
+        if (
+            body.strip()
+            or outcome.status in ("failure", "pending", "cancelled")
+            or outcome.poll_target
+        ):
+            self.items.append(Turn(len(self.items), "tool", body if body.strip() else "", outcome))
 
     def add_exchange(
         self,
         tool_results: Iterable[dict[str, Any]],
         request: object,
         response: object,
+        tool_names: Mapping[str, str],
     ) -> None:
         """One Augment exchange.
 
@@ -105,9 +113,13 @@ class TurnLog:
         """
         for result in tool_results:
             content = result.get("content")
+            body = content if isinstance(content, str) else ""
+            call_id, is_error = result.get("tool_use_id"), result.get("is_error")
+            name = tool_names.get(call_id) if isinstance(call_id, str) else None
             self.add_tool(
-                content if isinstance(content, str) else "",
-                failed=result.get("is_error") is True,
+                body,
+                failed=is_error is True,
+                result=augment_result(body, name=name, is_error=is_error),
             )
         if isinstance(request, str):
             self.add("human", strip_skill(request))

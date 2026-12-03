@@ -69,8 +69,10 @@ def _add_user(turns: TurnLog, row: dict[str, Any], content: object) -> None:
     if isinstance(content, list):
         for block in content:
             if isinstance(block, dict) and block.get("type") == "tool_result":
+                flag = block.get("is_error")
                 turns.add_tool(
-                    block_text(block.get("content")), failed=block.get("is_error") is True
+                    block_text(block.get("content")),
+                    failed=flag if isinstance(flag, bool) else None,
                 )
     if _is_typed(row):
         turns.add("human", _typed_text(block_text(content)))
@@ -96,7 +98,12 @@ def _parse_file(path: Path) -> Session | None:
             nested = row.get("tool_result")
             result = nested if isinstance(nested, dict) else {}
             body = block_text(row.get("content") or result.get("content"))
-            failed = row.get("is_error") is True or result.get("is_error") is True
+            flags = (row.get("is_error"), result.get("is_error"))
+            failed = (
+                any(flag is True for flag in flags)
+                if any(isinstance(flag, bool) for flag in flags)
+                else None
+            )
             turns.add_tool(body, failed=failed)
         else:
             continue

@@ -57,7 +57,7 @@ are **tasks**. Sort rules unchanged from M9.
 
 1. After ingest + score on a synthetic home,
    `uv run spindle segment --home <home>` exits 0, creates/updates a `tasks`
-   table (schema version 3), and is idempotent for unchanged sessions
+   table (the next schema version), and is idempotent for unchanged sessions
    (re-segment replaces that session's tasks; row set stable).
 2. A fixture session with: human ask → assistant → human ask (non-corrective)
    → assistant yields **two** tasks. The same shape with a middle human turn

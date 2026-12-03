@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from spindle.adapters.augment import AugmentAdapter
+from spindle.adapters.augment_tools import tool_names
 from spindle.adapters.leveldb import read_store
 from spindle.adapters.transcript import (
     TurnLog,
@@ -74,6 +75,7 @@ def _turns(entries: Iterable[Entry]) -> TurnLog:
         if held is None or _fullness(exchange) > _fullness(held):
             kept[key] = exchange
     turns = TurnLog()
+    names = tool_names(kept.values())
     seen_tools: set[str] = set()
     for exchange in kept.values():
         fresh: list[dict[str, Any]] = []
@@ -84,7 +86,9 @@ def _turns(entries: Iterable[Entry]) -> TurnLog:
                     continue
                 seen_tools.add(tool_id)
             fresh.append(result)
-        turns.add_exchange(fresh, exchange.get("request_message"), exchange.get("response_text"))
+        turns.add_exchange(
+            fresh, exchange.get("request_message"), exchange.get("response_text"), names
+        )
     return turns
 
 

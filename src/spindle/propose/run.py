@@ -100,7 +100,11 @@ def _passes_gate(group: ProposalGroup, min_evidence: int) -> bool:
 
 
 _SUGGESTION_TARGET: dict[str, tuple[str, str]] = {
-    "tool_error": ("rule", "Before running shell commands, check PATH and prefer library APIs."),
+    "tool_error": (
+        "rule",
+        "Use the recorded outcome to diagnose a tool failure. "
+        "Change the input or tool before retrying a permanent error.",
+    ),
     "polling_loop": (
         "rule",
         "Avoid repeated wait/poll loops; use bounded retries with explicit stop conditions.",
@@ -121,17 +125,17 @@ _SUGGESTION_TARGET: dict[str, tuple[str, str]] = {
         "skill",
         "Weak annoyance cues: try an alternate approach before escalating.",
     ),
-    "explicit_correction": (
+    "correction": (
         "rule",
-        'Honor explicit "no" / "not that" without re-attempting the same edit.',
+        "Identify what the user corrected and verify that behavior before claiming completion.",
     ),
     "all_caps": (
         "rule",
-        "All-caps instructions are high priority; do not ignore them.",
+        "Extract the concrete instruction or correction and preserve its scope.",
     ),
     "repeated_instruction": (
         "rule",
-        "When the user repeats the same sentence, treat it as blocking.",
+        "When an instruction is restated after an attempt, check the prior result against it.",
     ),
     "outcome_abandon": ("memory", "Task abandonment signals the approach failed—change strategy."),
 }
