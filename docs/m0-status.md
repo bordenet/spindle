@@ -8,6 +8,11 @@ an operator waiver of the feature-expansion hold.
 **Hold further feature expansion** (M10 waived by operator for dual-Mac
 runtime). The first offline pilot did not answer whether Spindle saves
 reviewer time or whether a proposed instruction prevents a repeat correction.
+Operator confirmed `segment` and `measure` on both Macs (2026-12-03). The
+Local validation target is locked: `repeated_instruction` on a Codex shipit
+session (publisher / safe-chain constraint, six repeats in that session).
+Evidence stays in `~/.spindle` and is not committed. Checks 1 and 2 below
+are still open.
 
 - A small sample of local Claude Code and Codex sessions yielded no verified
   repeat correction. The timing measured local model inference. Human review
