@@ -204,8 +204,24 @@ def materialize_augment(home: Path, session_id: str = "augment-synth-1") -> Path
             message({"role": "user", "content": content})
             message({"role": "assistant", "content": [{"type": "text", "text": "Working."}]})
         elif speaker == "tool":
+            if signal["id"] == "behavioral_polling_loop":
+                content = [
+                    {
+                        "type": "text",
+                        "text": "Here is the output from terminal 1 (status: running):",
+                    }
+                ]
             for _ in range(max(1, int(signal.get("repeats", 1)))):
-                message({"role": "toolResult", "content": content, "isError": False})
+                message(
+                    {
+                        "role": "toolResult",
+                        "content": content,
+                        "isError": bool(signal.get("exit_code")),
+                        "toolName": "read-process"
+                        if signal.get("name") == "wait_agent"
+                        else "bash",
+                    }
+                )
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     return path
 

@@ -193,13 +193,26 @@ def test_error_flag_and_oversized_numbers(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "n",
-        [_meta("odd"), _item("go"), _output(json.dumps({"isError": True})), _output(huge)],
+        [
+            _meta("odd"),
+            _item("go"),
+            _output(json.dumps({"isError": True, "content": []})),
+            _output(huge),
+        ],
     )
     (session,) = parse_codex(tmp_path)
     assert [t.body.startswith("error: ") for t in session.turns if t.role == "tool"] == [
         True,
         False,
     ]
+
+
+def test_standalone_stdout_json_is_not_a_codex_exit_status(tmp_path: Path) -> None:
+    _write(
+        tmp_path, "stdout", [_meta("stdout"), _item("read the fixture"), _output('{"exit_code":7}')]
+    )
+    (session,) = parse_codex(tmp_path)
+    assert session.turns[1].body == '{"exit_code":7}'
 
 
 def test_unicode_line_separators_do_not_split_rows(tmp_path: Path) -> None:

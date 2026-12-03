@@ -1,8 +1,6 @@
 # Frustration signals
 
-Design notes for the scorer. Nothing here is implemented. M0 does not
-score sessions. Weights are a starting point to measure in M2, not a
-tuned model.
+Evidence rules and design notes for the scorer. Weights are heuristic.
 
 The north star is the one-shot rate: the share of tasks that finish with
 zero corrective user turns, reported per agent, per repo, over time.
@@ -71,21 +69,30 @@ above.
 Deterministic checks first. An optional model, off by default, is only
 for turns the checks cannot classify. M0 has neither.
 
-## Corrective turn heuristic (M2)
+## Current scoring rules
 
 A **corrective turn** is a human turn that redirects after the agent has
-already acted. Spindle labels one when all of the following hold:
+already acted in that session. The deterministic rules recognize direct
+corrections, negative feedback about the prior result, abandonment, or a
+restated instruction after an intervening assistant or tool turn. Case and
+profanity can be explicit signals on their own. They do not establish a correction.
 
-1. The turn role is `human`.
-2. The immediately previous turn in the same session is `assistant` or `tool`
-   (not another human message).
-3. The text matches at least one **redirect** signal: an explicit correction
-   prefix (`no.`, `not that`, `wrong`, …), a `[hard-profanity]` or
-   `[mid-profanity]` placeholder, an ALL-CAPS instruction, a repeated
-   instruction, or an abandon phrase (`forget it`, `i will do this myself`).
+**Repeated instructions** compare imperative clauses from the opening of the
+current message with the previous eight human messages. The comparison ignores
+case, sentence punctuation, and common courtesy prefixes. It preserves
+negation and the instruction's target. It skips quoted blocks and starts a new
+comparison window at an explicit task switch. The finding cites the earlier
+turn sequence. The rules can miss paraphrases or misread ambiguous feedback.
 
-`[weak-profanity]` alone does not satisfy (3). Tool-error rows are never
-labeled as user frustration; they may feed behavioral evidence only.
+**Tool errors** require a recorded failure flag or exit status. Ingest stores
+available tool names, exit codes, outcomes, and status-check targets. Existing
+databases keep their turns and findings through migration. Re-ingest to recover
+metadata before scoring again. Unavailable outcomes stay unknown.
+
+**Polling loops** require three pending status checks for the same identified
+target without a terminal outcome for that target or a new human turn. Equal
+tool output by itself does not count. Augment currently supplies known polling
+envelopes through terminal reads and CLI subagent status results.
 
 ## What an external "friction" score is not
 

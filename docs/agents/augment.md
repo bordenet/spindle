@@ -30,8 +30,10 @@ Windows and `~/.config/Code/User` elsewhere. Only the macOS path was observed.
 | CLI `assistant` text; `response_text` | assistant |
 | CLI `toolResult`, `bashExecution`; `tool_result_node` | tool |
 
-- A failed tool call (`isError`, `is_error`, or a non-zero shell exit) is
-  stored with an `error:` prefix so `spindle score` counts it.
+- Tool outcomes use `isError`, `is_error`, and recorded shell exit codes.
+  CLI v2 results include the tool name. Exchange histories match the result
+  to its call by ID. Status checks can retain a process or subagent handle
+  when the result envelope supplies one.
 - Leading expanded `<skill ...>` blocks are removed, each up to a `</skill>`
   on its own line. Text typed after them is kept.
 - Hook context, background and subagent notifications, compaction and chat
@@ -59,8 +61,9 @@ some damage can still pass unnoticed.
 
 ## Known limits
 
-- The scorer also matches words such as `error:` inside tool output, so a
-  successful call that prints source or logs can still count as `tool_error`.
+- Tool results without recorded outcome metadata stay unknown. For shell
+  tools, only known result envelopes supply an exit code. Output text alone
+  cannot establish a failure or a polling loop.
 - CLI rows are read in file order. Branched histories are not unwound; none
   were observed.
 - Augment's JetBrains plugin and hosted sessions are not read.

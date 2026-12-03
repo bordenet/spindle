@@ -8,13 +8,13 @@ from pathlib import Path
 
 from spindle.adapters.amp import AmpAdapter
 from spindle.adapters.transcript import block_text, file_uri_path
-from spindle.types import Session, Turn
+from spindle.types import Session, ToolResult, Turn
 
 
-def _tool_outputs(content: object) -> list[str]:
+def _tool_outputs(content: object) -> list[tuple[str, ToolResult]]:
     if not isinstance(content, list):
         return []
-    out: list[str] = []
+    out: list[tuple[str, ToolResult]] = []
     for block in content:
         if not isinstance(block, dict) or block.get("type") != "tool_result":
             continue
@@ -38,8 +38,11 @@ def _tool_outputs(content: object) -> list[str]:
                 if isinstance(msg, str):
                     body = msg
         body = body.strip()
-        if body:
-            out.append(body)
+        exit_code = result.get("exitCode") if isinstance(result, dict) else None
+        error = True if run.get("error") or run.get("status") == "error" else block.get("is_error")
+        outcome = ToolResult.from_fields(is_error=error, exit_code=exit_code)
+        if body or outcome.status == "failure":
+            out.append((body, outcome))
     return out
 
 
@@ -107,8 +110,8 @@ def _parse_thread(path: Path) -> Session | None:
             if body:
                 turns.append(Turn(seq=seq, role="assistant", body=body))
                 seq += 1
-        for tool_body in _tool_outputs(content):
-            turns.append(Turn(seq=seq, role="tool", body=tool_body))
+        for tool_body, result in _tool_outputs(content):
+            turns.append(Turn(seq=seq, role="tool", body=tool_body, tool_result=result))
             seq += 1
 
     if not turns:

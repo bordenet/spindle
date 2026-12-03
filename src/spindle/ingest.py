@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -66,17 +67,21 @@ def _encodable(text: str) -> str:
     return text.encode("utf-8", "replace").decode("utf-8")
 
 
+def _redact_turn(turn: Turn) -> Turn:
+    result = turn.tool_result
+    if result and result.name is not None:
+        result = replace(result, name=redact(_encodable(result.name)))
+    return replace(turn, body=redact(_encodable(turn.body)), tool_result=result)
+
+
 def _redact_session(session: Session) -> Session:
-    turns = tuple(
-        Turn(seq=t.seq, role=t.role, body=redact(_encodable(t.body))) for t in session.turns
-    )
     return Session(
         agent=session.agent,
         session_id=_encodable(session.session_id),
         cwd=None if session.cwd is None else redact(_encodable(session.cwd)),
         source_path=_encodable(session.source_path),
         updated_at=None if session.updated_at is None else _encodable(session.updated_at),
-        turns=turns,
+        turns=tuple(_redact_turn(turn) for turn in session.turns),
     )
 
 
@@ -107,6 +112,7 @@ def persist_sessions(conn: sqlite3.Connection, sessions: list[Session]) -> int:
             (redacted.agent, redacted.session_id),
         )
         for turn in redacted.turns:
+            turn_id = _turn_id(redacted.agent, redacted.session_id, turn.seq)
             conn.execute(
                 """
                 INSERT INTO turns (agent, session_id, turn_id, seq, role, body)
@@ -115,12 +121,19 @@ def persist_sessions(conn: sqlite3.Connection, sessions: list[Session]) -> int:
                 (
                     redacted.agent,
                     redacted.session_id,
-                    _turn_id(redacted.agent, redacted.session_id, turn.seq),
+                    turn_id,
                     turn.seq,
                     turn.role,
                     turn.body,
                 ),
             )
+            result = turn.tool_result
+            if turn.role == "tool" and result is not None:
+                conn.execute(
+                    """INSERT INTO tool_outcomes (turn_id, status, name, exit_code, poll_target)
+                    VALUES (?, ?, ?, ?, ?)""",
+                    (turn_id, result.status, result.name, result.exit_code, result.poll_target),
+                )
         written += 1
     conn.commit()
     return written

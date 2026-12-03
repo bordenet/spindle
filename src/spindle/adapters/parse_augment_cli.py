@@ -12,6 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from spindle.adapters.augment import AugmentAdapter
+from spindle.adapters.augment_tools import augment_result, tool_names
 from spindle.adapters.transcript import (
     TurnLog,
     block_text,
@@ -21,7 +22,7 @@ from spindle.adapters.transcript import (
     tool_result_nodes,
     warn,
 )
-from spindle.types import Session
+from spindle.types import Session, ToolResult
 
 _AGENT = "augment"
 _UNTYPED = "CLI session(s) with no typed turn"
@@ -34,12 +35,20 @@ def _add_message(turns: TurnLog, message: dict[str, object]) -> None:
     elif role == "assistant":
         turns.add("assistant", block_text(message.get("content")))
     elif role == "toolResult":
-        turns.add_tool(block_text(message.get("content")), failed=message.get("isError") is True)
+        body = block_text(message.get("content"))
+        is_error = message.get("isError")
+        result = augment_result(
+            body, name=message.get("toolName"), is_error=is_error, details=message.get("details")
+        )
+        turns.add_tool(body, failed=is_error is True, result=result)
     elif role == "bashExecution":
         output = message.get("output")
         code = message.get("exitCode")
         failed = isinstance(code, int) and code != 0
-        turns.add_tool(output if isinstance(output, str) else "", failed=failed)
+        result = ToolResult.from_fields(exit_code=code, name="bashExecution")
+        if message.get("cancelled") is True:
+            result = ToolResult("cancelled", result.name, result.exit_code)
+        turns.add_tool(output if isinstance(output, str) else "", failed=failed, result=result)
 
 
 def _parse_v2(path: Path) -> Session | None:
@@ -101,19 +110,23 @@ def _parse_legacy(path: Path) -> Session | None:
     if not isinstance(session_id, str) or not session_id or not isinstance(history, list):
         return None
     cwd: str | None = None
+    exchanges = [
+        exchange
+        for item in history
+        if isinstance(item, dict)
+        and item.get("isHistorySummary") is not True
+        and isinstance(exchange := item.get("exchange"), dict)
+    ]
+    names = tool_names(exchanges)
     turns = TurnLog()
-    for item in history:
-        if not isinstance(item, dict) or item.get("isHistorySummary") is True:
-            continue
-        exchange = item.get("exchange")
-        if not isinstance(exchange, dict):
-            continue
+    for exchange in exchanges:
         nodes = exchange.get("request_nodes")
         cwd = cwd or _legacy_cwd(nodes)
         turns.add_exchange(
             tool_result_nodes(nodes),
             exchange.get("request_message"),
             exchange.get("response_text"),
+            names,
         )
     if not turns.has_human():
         return None

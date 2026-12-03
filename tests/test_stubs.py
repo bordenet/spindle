@@ -13,7 +13,7 @@ from spindle.segment import segment
 
 
 def test_schema_connects_in_memory() -> None:
-    assert SCHEMA_VERSION == 2
+    assert SCHEMA_VERSION == 3
     conn = connect(":memory:")
     assert isinstance(conn, sqlite3.Connection)
     conn.close()

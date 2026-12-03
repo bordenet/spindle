@@ -19,7 +19,7 @@ from typing import Any
 
 from spindle.adapters.codex import CodexAdapter, iter_rollout_paths
 from spindle.adapters.transcript import TurnLog, block_text, jsonl_rows, report_skips
-from spindle.types import Session, TurnRole
+from spindle.types import Session, ToolResult, TurnRole
 
 _TAG_NAME = re.compile(r"<([A-Za-z_][\w-]*)")
 _LONE_TAG = re.compile(r"<[^<>]*>")
@@ -27,11 +27,13 @@ _AGENTS_HEADER = "# AGENTS.md"
 _REPLY = re.compile(r"^\s*<send_user_message_question_reply>(.*)</\w+>\s*$", re.S)
 _OUTPUTS = ("function_call_output", "custom_tool_call_output")
 _TEXT_BLOCKS = ("input_text", "output_text", "text")
+_EXEC_COMPLETED = "Script completed\nOutput:"
+_EXEC_FAILED = "Script failed\nOutput:"
 # Human-text sources, most reliable first.
 _ITEM, _EVENT, _RESPONSE = 0, 1, 2
 
-# (human source or None, role, body, failed)
-_Record = tuple[int | None, TurnRole, str, bool]
+# (human source or None, role, body, tool result)
+_Record = tuple[int | None, TurnRole, str, ToolResult | None]
 
 
 def _answers(text: str) -> str:
@@ -48,26 +50,31 @@ def _answers(text: str) -> str:
     return "\n".join(answer for answer in found if isinstance(answer, str))
 
 
-def _failed(chunk: str) -> bool:
-    if chunk.startswith("Script failed"):
-        return True
+def _json_outcome(chunk: str, *, executor: bool, name: str | None) -> ToolResult | None:
     if not chunk.startswith("{"):
-        return False
+        return None
     try:
         payload = json.loads(chunk)
     except (ValueError, RecursionError):
-        return False
+        return None
     if not isinstance(payload, dict):
-        return False
-    code = payload.get("exit_code")
-    return (isinstance(code, int) and code != 0) or payload.get("isError") is True
+        return None
+    if not executor and not isinstance(payload.get("content"), list):
+        return None
+    result = ToolResult.from_fields(
+        exit_code=payload.get("exit_code") if executor else None,
+        is_error=payload.get("isError"),
+        name=name,
+    )
+    return result if result.status is not None else None
 
 
 def _message_text(content: object) -> str:
     return block_text(content, *_TEXT_BLOCKS, fallback_to_content=True)
 
 
-def _tool_record(output: object) -> _Record:
+def _tool_record(payload: dict[str, Any]) -> _Record:
+    output = payload.get("output") or payload.get("content")
     if isinstance(output, str):
         chunks = [output]
     elif isinstance(output, list):
@@ -75,7 +82,24 @@ def _tool_record(output: object) -> _Record:
     else:
         chunks = []
     body = "\n".join(chunk for chunk in chunks if chunk)
-    return None, "tool", body, any(_failed(chunk) for chunk in chunks)
+    result = ToolResult.from_fields(
+        exit_code=payload.get("exit_code"),
+        is_error=payload.get("isError"),
+        name=payload.get("name"),
+    )
+    if result.status is None:
+        if body.startswith(_EXEC_FAILED):
+            result = ToolResult("failure", result.name)
+        elif body.startswith(_EXEC_COMPLETED):
+            result = (
+                _json_outcome(
+                    body.removeprefix(_EXEC_COMPLETED).strip(), executor=True, name=result.name
+                )
+                or result
+            )
+        else:
+            result = _json_outcome(body.strip(), executor=False, name=result.name) or result
+    return None, "tool", body, result
 
 
 def _is_injected(block: str) -> bool:
@@ -103,7 +127,7 @@ def _record(kind: object, payload: dict[str, Any]) -> _Record | None:
     inner = payload.get("type")
     if kind == "event_msg":
         if inner == "user_message" and isinstance(payload.get("message"), str):
-            return _EVENT, "human", _answers(payload["message"]), False
+            return _EVENT, "human", _answers(payload["message"]), None
         item = payload.get("item")
         if (
             inner == "item_completed"
@@ -111,18 +135,18 @@ def _record(kind: object, payload: dict[str, Any]) -> _Record | None:
             and item.get("type") == "UserMessage"
         ):
             text = _message_text(item.get("content"))
-            return _ITEM, "human", _answers(text), False
+            return _ITEM, "human", _answers(text), None
         return None
     if kind != "response_item":
         return None
     if inner in _OUTPUTS:
-        return _tool_record(payload.get("output") or payload.get("content"))
+        return _tool_record(payload)
     if inner != "message":
         return None
     if payload.get("role") == "assistant":
-        return None, "assistant", _message_text(payload.get("content")), False
+        return None, "assistant", _message_text(payload.get("content")), None
     if payload.get("role") == "user":
-        return _RESPONSE, "human", _answers(_typed_blocks(payload.get("content"))), False
+        return _RESPONSE, "human", _answers(_typed_blocks(payload.get("content"))), None
     return None
 
 
@@ -137,8 +161,8 @@ def _preceding_echoes(records: list[_Record], first: int) -> set[int]:
     echoes: set[int] = set()
     sources: set[int] = set()
     for index in range(first - 1, -1, -1):
-        source, _, prior, failed = records[index]
-        if not prior.strip() and not failed:
+        source, _, prior, result = records[index]
+        if not prior.strip() and not (result and result.status == "failure"):
             continue
         if source is None or source in sources or body != prior.strip():
             break
@@ -196,9 +220,11 @@ def _parse_file(path: Path) -> Session | str:
     if not typed:
         return "rollout(s) with no typed turn"
     turns = TurnLog()
-    for index, (source, role, body, failed) in enumerate(records):
+    for index, (source, role, body, result) in enumerate(records):
         if role == "tool":
-            turns.add_tool(body, failed=failed)
+            turns.add_tool(
+                body, failed=None if result is None else result.status == "failure", result=result
+            )
         elif source is None or index in typed:
             turns.add(role, body)
     meta = meta or {}

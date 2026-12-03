@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -52,6 +52,14 @@ CREATE TABLE IF NOT EXISTS score_findings (
         ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS tool_outcomes (
+    turn_id TEXT PRIMARY KEY REFERENCES turns (turn_id) ON DELETE CASCADE,
+    status TEXT CHECK (status IN ('success', 'failure', 'pending', 'cancelled')),
+    name TEXT,
+    exit_code INTEGER,
+    poll_target TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_score_findings_session
     ON score_findings (agent, session_id);
 
@@ -62,35 +70,12 @@ CREATE INDEX IF NOT EXISTS idx_turns_session
     ON turns (agent, session_id);
 """
 
-_MIGRATE_V1_TO_V2 = """
-CREATE TABLE IF NOT EXISTS score_findings (
-    finding_id TEXT PRIMARY KEY,
-    agent TEXT NOT NULL,
-    session_id TEXT NOT NULL,
-    turn_id TEXT NOT NULL,
-    signal_class TEXT NOT NULL,
-    signal_kind TEXT NOT NULL,
-    category TEXT NOT NULL CHECK (
-        category IN ('explicit', 'behavioral', 'outcome', 'corrective')
-    ),
-    weight INTEGER NOT NULL,
-    excerpt TEXT NOT NULL,
-    scored_at TEXT NOT NULL,
-    FOREIGN KEY (turn_id) REFERENCES turns (turn_id) ON DELETE CASCADE,
-    FOREIGN KEY (agent, session_id) REFERENCES sessions (agent, session_id)
-        ON DELETE CASCADE
-);
-
-CREATE INDEX IF NOT EXISTS idx_score_findings_session
-    ON score_findings (agent, session_id);
-"""
-
 
 def _migrate(db: sqlite3.Connection, stored: int) -> None:
     if stored == SCHEMA_VERSION:
         return
-    if stored == 1 and SCHEMA_VERSION == 2:
-        db.executescript(_MIGRATE_V1_TO_V2)
+    if stored in (1, 2):
+        # The DDL creates the added tables without changing existing turns or findings.
         db.execute(
             "UPDATE schema_meta SET value = ? WHERE key = 'version'",
             (str(SCHEMA_VERSION),),

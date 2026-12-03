@@ -200,4 +200,6 @@ def test_rows_from_an_earlier_version_are_reported_not_deleted(
 def test_failed_tool_turns_are_scored() -> None:
     turns = TurnLog()
     turns.add_tool("", failed=True)
-    assert detect_tool_behavioral(turns.items[0].body)
+    turn = turns.items[0]
+    assert turn.tool_result is not None
+    assert detect_tool_behavioral(turn.body, status=turn.tool_result.status)

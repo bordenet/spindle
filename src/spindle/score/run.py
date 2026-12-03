@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,7 +15,9 @@ from spindle.score.detect import (
     RawFinding,
     detect_human_explicit,
     detect_tool_behavioral,
-    is_corrective_human_turn,
+    instruction_keys,
+    starts_new_task,
+    user_prose,
 )
 
 
@@ -27,6 +29,8 @@ class TurnRow:
     seq: int
     role: str
     body: str
+    tool_status: str | None
+    poll_target: str | None
 
 
 def _finding_id(turn_id: str, signal_kind: str) -> str:
@@ -36,13 +40,13 @@ def _finding_id(turn_id: str, signal_kind: str) -> str:
 def _load_turns(conn: sqlite3.Connection) -> dict[tuple[str, str], list[TurnRow]]:
     rows = conn.execute(
         """
-        SELECT turn_id, agent, session_id, seq, role, body
-        FROM turns
+        SELECT t.turn_id, agent, session_id, seq, role, body, o.status, o.poll_target
+        FROM turns t LEFT JOIN tool_outcomes o ON t.turn_id = o.turn_id
         ORDER BY agent, session_id, seq
         """
     ).fetchall()
     by_session: dict[tuple[str, str], list[TurnRow]] = {}
-    for turn_id, agent, session_id, seq, role, body in rows:
+    for turn_id, agent, session_id, seq, role, body, status, poll_target in rows:
         key = (agent, session_id)
         by_session.setdefault(key, []).append(
             TurnRow(
@@ -52,21 +56,28 @@ def _load_turns(conn: sqlite3.Connection) -> dict[tuple[str, str], list[TurnRow]
                 seq=int(seq),
                 role=str(role),
                 body=str(body),
+                tool_status=status,
+                poll_target=poll_target,
             )
         )
     return by_session
 
 
 def _polling_loops(turns: list[TurnRow]) -> list[tuple[TurnRow, RawFinding]]:
-    tool_bodies = [t for t in turns if t.role == "tool"]
-    counts = Counter(t.body for t in tool_bodies)
-    repeated = {body for body, n in counts.items() if n >= 2 and body.strip()}
+    counts: Counter[str] = Counter()
     findings: list[tuple[TurnRow, RawFinding]] = []
-    seen: set[str] = set()
-    for turn in tool_bodies:
-        if turn.body not in repeated or turn.body in seen:
+    for turn in turns:
+        if turn.role == "human":
+            counts.clear()
+        target = turn.poll_target
+        if turn.role != "tool" or target is None:
             continue
-        seen.add(turn.body)
+        if turn.tool_status != "pending":
+            counts.pop(target, None)
+            continue
+        counts[target] += 1
+        if counts[target] != 3:
+            continue
         findings.append(
             (
                 turn,
@@ -75,7 +86,7 @@ def _polling_loops(turns: list[TurnRow]) -> list[tuple[TurnRow, RawFinding]]:
                     "polling_loop",
                     "behavioral",
                     0,
-                    turn.body[:120],
+                    turn.body[:120] or "Tool reported the job pending without output.",
                 ),
             )
         )
@@ -84,16 +95,35 @@ def _polling_loops(turns: list[TurnRow]) -> list[tuple[TurnRow, RawFinding]]:
 
 def _score_session(turns: list[TurnRow]) -> list[tuple[TurnRow, RawFinding]]:
     out: list[tuple[TurnRow, RawFinding]] = []
-    for idx, turn in enumerate(turns):
-        if turn.role == "human":
-            out.extend((turn, f) for f in detect_human_explicit(turn.body))
-            prior = turns[idx - 1] if idx > 0 else None
-            prior_attempt = prior is not None and prior.role in {"assistant", "tool"}
-            corrective = is_corrective_human_turn(turn.body, prior_attempt)
-            if corrective is not None:
-                out.append((turn, corrective))
-        elif turn.role == "tool":
-            out.extend((turn, f) for f in detect_tool_behavioral(turn.body))
+    attempts = 0
+    recent: deque[tuple[int, int, set[str]]] = deque(maxlen=8)
+    for turn in turns:
+        if turn.role != "human":
+            attempts += 1
+            if turn.role == "tool":
+                findings = detect_tool_behavioral(turn.body, status=turn.tool_status)
+                out.extend((turn, finding) for finding in findings)
+            continue
+
+        prose = user_prose(turn.body)
+        if starts_new_task(prose):
+            recent.clear()
+            attempts = 0
+        keys = instruction_keys(prose)
+        unmatched = keys.copy()
+        repeated = None
+        for earlier_attempts, earlier_seq, earlier_keys in reversed(recent):
+            matches = unmatched & earlier_keys
+            if earlier_attempts < attempts and matches:
+                instruction = max(matches, key=lambda key: (len(key), key))
+                repeated = f"Also requested at turn {earlier_seq} — {instruction}"
+                break
+            unmatched.difference_update(earlier_keys)
+        recent.append((attempts, turn.seq, keys))
+        findings = detect_human_explicit(
+            prose, attempted=attempts > 0, repeated=repeated, has_instruction=bool(keys)
+        )
+        out.extend((turn, finding) for finding in findings)
     out.extend(_polling_loops(turns))
     return out
 
