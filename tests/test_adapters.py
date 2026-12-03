@@ -3,6 +3,7 @@ from pathlib import Path
 from spindle.adapters import (
     Adapter,
     AmpAdapter,
+    AugmentAdapter,
     ClaudeCodeAdapter,
     CodexAdapter,
     CursorAdapter,
@@ -20,6 +21,7 @@ def test_agent_adapters_satisfy_the_protocol() -> None:
         "cursor",
         "grok-build",
         "amp",
+        "augment",
     ]
     for item in adapters:
         assert isinstance(item, Adapter)
@@ -38,3 +40,4 @@ def test_explicit_classes_are_distinct() -> None:
     assert ClaudeCodeAdapter.name != CodexAdapter.name
     assert CursorAdapter.name != GrokBuildAdapter.name
     assert AmpAdapter.name == "amp"
+    assert AugmentAdapter.name == "augment"

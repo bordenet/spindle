@@ -1,7 +1,7 @@
 # Codex CLI
 
-Not yet observed on the owner's machine. Verify paths in M1 with
-`spindle doctor`.
+Verify paths with `spindle doctor`. "What spindle ingests" records what was
+seen on a real macOS store.
 
 ## Sessions
 
@@ -47,6 +47,24 @@ the five human sentences as `role=user`. cass did not make
 when both exist will lose the human turn. Spindle's parser has to keep
 `user_message` even when a `response_item` repeats or replaces it. That
 drop was observed in deja-vu, not assumed.
+
+## What spindle ingests
+
+**Observed** on a macOS store.
+
+- Typed text comes from `item_completed` `UserMessage` events, else
+  `user_message` events, else `response_item` user messages. Older formats
+  can supply turns before the newer format begins, as when an older session is
+  resumed. Matching records next to the transition count once.
+- In `response_item` messages, a block that is a lone tag, a wrapped
+  `<name>...</name>` pair or an `AGENTS.md` header is injected context.
+- The first `session_meta` row names the file's thread. Subagent rollouts
+  (`source.subagent`) and rollouts with no typed turn are skipped.
+- `function_call_output` and `custom_tool_call_output` are tool turns. A
+  non-zero `exit_code`, `isError`, or `Script failed` adds an `error:` prefix.
+- Unreadable files, undecodable lines and counts of skipped rollouts are
+  printed on stderr.
+- Compressed `.jsonl.zst` rollouts are not read.
 
 ## Memory and rules
 

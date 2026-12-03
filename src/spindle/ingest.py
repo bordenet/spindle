@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from spindle.adapters import agent_adapters
@@ -14,6 +14,9 @@ from spindle.schema import connect
 from spindle.types import Session, Turn
 
 _AGENT_BY_NAME = {a.name: a for a in agent_adapters()}
+
+# Raise when parsing or redaction changes what an existing row should hold.
+PARSER_VERSION = "2"
 
 
 def spindle_db_path(home: Path) -> Path:
@@ -26,9 +29,12 @@ def parse_since(value: str | None) -> datetime | None:
     cleaned = value.strip()
     if not cleaned:
         return None
-    if len(cleaned) == 10:
-        return datetime.fromisoformat(cleaned)
-    return datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+    return _aware(datetime.fromisoformat(cleaned.replace("Z", "+00:00")))
+
+
+def _aware(value: datetime) -> datetime:
+    """Read a timestamp without an offset as UTC so every pair compares."""
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 def _turn_id(agent: str, session_id: str, seq: int) -> str:
@@ -38,7 +44,7 @@ def _turn_id(agent: str, session_id: str, seq: int) -> str:
 def _session_updated(session: Session) -> datetime | None:
     if session.updated_at:
         try:
-            return datetime.fromisoformat(session.updated_at.replace("Z", "+00:00"))
+            return _aware(datetime.fromisoformat(session.updated_at.replace("Z", "+00:00")))
         except ValueError:
             return None
     return None
@@ -55,14 +61,21 @@ def _filter_since(sessions: list[Session], since: datetime | None) -> list[Sessi
     return out
 
 
+def _encodable(text: str) -> str:
+    """Replace lone surrogates, which JSON allows and SQLite cannot store."""
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
 def _redact_session(session: Session) -> Session:
-    turns = tuple(Turn(seq=t.seq, role=t.role, body=redact(t.body)) for t in session.turns)
+    turns = tuple(
+        Turn(seq=t.seq, role=t.role, body=redact(_encodable(t.body))) for t in session.turns
+    )
     return Session(
         agent=session.agent,
-        session_id=session.session_id,
-        cwd=session.cwd,
-        source_path=session.source_path,
-        updated_at=session.updated_at,
+        session_id=_encodable(session.session_id),
+        cwd=None if session.cwd is None else redact(_encodable(session.cwd)),
+        source_path=_encodable(session.source_path),
+        updated_at=None if session.updated_at is None else _encodable(session.updated_at),
         turns=turns,
     )
 
@@ -113,6 +126,26 @@ def persist_sessions(conn: sqlite3.Connection, sessions: list[Session]) -> int:
     return written
 
 
+def _check_parser_version(conn: sqlite3.Connection, db_path: Path) -> None:
+    """Warn while the database holds rows an earlier version wrote. Deletes nothing."""
+    row = conn.execute("SELECT value FROM schema_meta WHERE key = 'parser_version'").fetchone()
+    if row is not None and row[0] == PARSER_VERSION:
+        return
+    if conn.execute("SELECT 1 FROM sessions LIMIT 1").fetchone() is None:
+        conn.execute(
+            "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('parser_version', ?)",
+            (PARSER_VERSION,),
+        )
+        conn.commit()
+        return
+    print(
+        f"spindle ingest: warning: {db_path} has rows from an earlier version. They can "
+        "include sessions that are now skipped, with weaker redaction. To rebuild, remove "
+        "that file and run again; sessions whose source files are gone will not return.",
+        file=sys.stderr,
+    )
+
+
 def ingest_adapter(adapter: Adapter, home: Path) -> tuple[list[Session], str | None]:
     """Return parsed sessions and an optional skip reason."""
     from spindle.adapters import parse as adapter_parse
@@ -139,6 +172,7 @@ def run_ingest(
     db_path = spindle_db_path(home)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = connect(db_path)
+    _check_parser_version(conn, db_path)
 
     total_sessions = 0
     any_parsed = False

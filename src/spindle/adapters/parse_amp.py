@@ -7,35 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from spindle.adapters.amp import AmpAdapter
+from spindle.adapters.transcript import block_text, file_uri_path
 from spindle.types import Session, Turn
-
-
-def _file_uri_path(uri: str) -> str | None:
-    if not uri.startswith("file://"):
-        return None
-    path = uri[len("file://") :]
-    if not path:
-        return None
-    if not path.startswith("/"):
-        return "/" + path
-    # file:///C:/work on Windows
-    if len(path) >= 3 and path[2] == ":" and path[1].isalpha():
-        return path[1:]
-    return path
-
-
-def _text_blocks(content: object) -> str:
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    parts: list[str] = []
-    for block in content:
-        if isinstance(block, dict) and block.get("type") == "text":
-            text = block.get("text")
-            if isinstance(text, str) and text:
-                parts.append(text)
-    return "\n".join(parts)
 
 
 def _tool_outputs(content: object) -> list[str]:
@@ -115,7 +88,7 @@ def _parse_thread(path: Path) -> Session | None:
                 if isinstance(first, dict):
                     uri = first.get("uri")
                     if isinstance(uri, str):
-                        cwd = _file_uri_path(uri)
+                        cwd = file_uri_path(uri)
 
     turns: list[Turn] = []
     seq = 0
@@ -125,12 +98,12 @@ def _parse_thread(path: Path) -> Session | None:
         role = item.get("role")
         content = item.get("content")
         if role == "user":
-            body = _text_blocks(content)
+            body = block_text(content)
             if body:
                 turns.append(Turn(seq=seq, role="human", body=body))
                 seq += 1
         elif role == "assistant":
-            body = _text_blocks(content)
+            body = block_text(content)
             if body:
                 turns.append(Turn(seq=seq, role="assistant", body=body))
                 seq += 1

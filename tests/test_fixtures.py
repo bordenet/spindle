@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 _FIXTURES = Path(__file__).resolve().parent / "fixtures"
-_AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp")
+_AGENTS = ("claude-code", "codex", "cursor", "grok-build", "amp", "augment")
 _SIGNALS = (
     "explicit_correction",
     "explicit_profanity_hard",

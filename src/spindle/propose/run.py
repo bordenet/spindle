@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import sqlite3
 import sys
 from dataclasses import dataclass
@@ -10,6 +11,8 @@ from pathlib import Path
 
 from spindle.ingest import spindle_db_path
 from spindle.schema import connect
+
+_PROPOSAL_FILE = re.compile(r"prop-[\w-]*-[0-9a-f]{12}\.(?:md|diff)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,7 +209,7 @@ def _write_group(out_dir: Path, group: ProposalGroup) -> str:
     return proposal_id
 
 
-def run_propose(home: Path, *, min_evidence: int = 2) -> int:
+def run_propose(home: Path, *, min_evidence: int = 2, allow_empty: bool = False) -> int:
     """Emit proposal artifacts for recurring score findings under *home*."""
     db_path = spindle_db_path(home)
     if not db_path.is_file():
@@ -219,7 +222,7 @@ def run_propose(home: Path, *, min_evidence: int = 2) -> int:
     conn = connect(db_path)
     findings = _load_findings(conn)
     conn.close()
-    if not findings:
+    if not findings and not allow_empty:
         print("spindle propose: no score findings (run score first)", file=sys.stderr)
         return 1
 
@@ -234,7 +237,7 @@ def run_propose(home: Path, *, min_evidence: int = 2) -> int:
 
     keep = {f"{pid}.md" for pid in written} | {f"{pid}.diff" for pid in written}
     for path in out_dir.iterdir():
-        if path.is_file() and path.name not in keep:
+        if _PROPOSAL_FILE.fullmatch(path.name) and path.name not in keep and path.is_file():
             path.unlink()
 
     print(

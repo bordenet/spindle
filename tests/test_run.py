@@ -61,12 +61,35 @@ def test_run_short_circuit_on_score_failure(tmp_path: Path, capsys) -> None:
 def test_run_short_circuit_on_propose(tmp_path: Path, monkeypatch) -> None:
     materialize_all(tmp_path)
 
-    def fail_propose(home: Path, *, min_evidence: int = 2) -> int:
-        del home, min_evidence
+    def fail_propose(home: Path, *, min_evidence: int = 2, allow_empty: bool = False) -> int:
+        del home, min_evidence, allow_empty
         return 3
 
     monkeypatch.setattr("spindle.run.run.run_propose", fail_propose)
     assert run_pipeline(tmp_path) == 3
+
+
+def test_run_reports_zero_findings_and_removes_only_stale_proposals(tmp_path: Path) -> None:
+    session = tmp_path / ".augment/sessions-v2/synthetic/session.jsonl"
+    session.parent.mkdir(parents=True)
+    session.write_text(
+        '{"type":"session","version":3,"id":"neutral"}\n'
+        '{"type":"message","message":{"role":"user",'
+        '"content":[{"type":"text","text":"Add a test."}]}}\n',
+        encoding="utf-8",
+    )
+    out = proposals_dir(tmp_path)
+    out.mkdir(parents=True)
+    stale = out / "prop-tool_error-0123456789ab.md"
+    notes = out / "notes.md"
+    stale.touch()
+    notes.touch()
+
+    assert run_pipeline(tmp_path, agents=["augment"]) == 0
+    assert _count_sessions(tmp_path) == 1
+    assert "No score findings" in report_path(tmp_path, format="md").read_text(encoding="utf-8")
+    assert not stale.exists()
+    assert notes.is_file()
 
 
 def test_run_idempotent(tmp_path: Path) -> None:

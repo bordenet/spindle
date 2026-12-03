@@ -54,6 +54,12 @@ CREATE TABLE IF NOT EXISTS score_findings (
 
 CREATE INDEX IF NOT EXISTS idx_score_findings_session
     ON score_findings (agent, session_id);
+
+CREATE INDEX IF NOT EXISTS idx_score_findings_turn
+    ON score_findings (turn_id);
+
+CREATE INDEX IF NOT EXISTS idx_turns_session
+    ON turns (agent, session_id);
 """
 
 _MIGRATE_V1_TO_V2 = """
@@ -98,6 +104,8 @@ def connect(path: Path | str) -> sqlite3.Connection:
     """Open or create the spindle database and apply migrations."""
     db = sqlite3.Connection(str(path))
     db.execute("PRAGMA foreign_keys = ON")
+    # Overwrite deleted content, so a turn re-redacted later leaves no old copy.
+    db.execute("PRAGMA secure_delete = ON")
     db.executescript(_DDL)
     row = db.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()
     if row is None:
